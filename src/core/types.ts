@@ -32,8 +32,18 @@ export interface BVHDoc {
   /** Raw lines preceding HIERARCHY ([GLOBALS] block, comments, blank lines). */
   globalsRaw: string[];
   hasGlobals: boolean;
+  /** HIERARCHY section, verbatim. Never regenerated: ops do not touch it. */
+  hierarchyRaw: string[];
+  /** 'MOTION' plus the Frames:/Frame Time: lines, verbatim. */
+  motionHeadRaw: string[];
   frameTimeText: string;
   frames: Float64Array;
+  /** Motion lines as they appeared in the file (unmodified rows are re-emitted). */
+  rawRows: string[];
+  /** rawRows index to frame index; -1 for a blank line. */
+  lineFrame: number[];
+  /** Per-rawRows flag: true means re-render that row from `frames`. */
+  dirty: boolean[];
   frameCount: number;
   totalChannels: number;
   /** Declared frame count from the Frames: line, if it differs from frameCount. */
@@ -42,6 +52,8 @@ export interface BVHDoc {
   /** False when the file could not be parsed cleanly: view only, no saving. */
   editable: boolean;
   warnings: string[];
+  /** The file ended with a newline; keep it that way on write. */
+  tailEol: boolean;
 }
 
 /** Every op returns a new document plus human-readable lines for the UI. */

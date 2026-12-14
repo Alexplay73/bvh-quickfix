@@ -190,6 +190,33 @@ export function setCell(doc: BVHDoc, frame: number, col: number, v: number): voi
   else doc.dirty.push(true);
 }
 
+/**
+ * Rebuild the row bookkeeping after an op changed the frame count.
+ * `indices[f]` is the old frame the new frame f came from, or -1 for a frame
+ * whose row must be rendered from `frames`. Unchanged rows keep their exact
+ * original text.
+ */
+export function rebuildRows(doc: BVHDoc, indices: number[]): void {
+  const oldLineOf = new Map<number, number>();
+  doc.lineFrame.forEach((f, li) => {
+    if (f >= 0 && !oldLineOf.has(f)) oldLineOf.set(f, li);
+  });
+  const rawRows: string[] = [];
+  const lineFrame: number[] = [];
+  const dirty: boolean[] = [];
+  indices.forEach((src, f) => {
+    const li = src >= 0 ? oldLineOf.get(src) : undefined;
+    rawRows.push(li !== undefined ? doc.rawRows[li] : '');
+    lineFrame.push(f);
+    dirty.push(li !== undefined ? doc.dirty[li] : true);
+  });
+  doc.rawRows = rawRows;
+  doc.lineFrame = lineFrame;
+  doc.dirty = dirty;
+  doc.frameCount = indices.length;
+  setDeclaredFrames(doc, indices.length);
+}
+
 /** Rebuild the Frames: line after an op changed the frame count. */
 export function setDeclaredFrames(doc: BVHDoc, n: number): void {
   const idx = doc.motionHeadRaw.findIndex((l) => l.trim().startsWith('Frames:'));

@@ -1,0 +1,31 @@
+import type { BVHDoc, Result } from '../types';
+import { cloneDoc, rebuildRows, setFrameTime } from '../bvhDoc';
+
+/**
+ * Two independent jobs, matching bvhacker's Resample/HalfSample:
+ * - keepEvery: drop rows, which shortens the clip
+ * - frameTime: change playback speed without touching the rows
+ */
+export function resample(doc: BVHDoc, opts: { keepEvery?: number; frameTime?: number }): Result {
+  const out = cloneDoc(doc);
+  const report: string[] = [];
+
+  if (opts.keepEvery && opts.keepEvery > 1) {
+    const k = Math.floor(opts.keepEvery);
+    const indices = Array.from({ length: Math.ceil(doc.frameCount / k) }, (_, i) => i * k);
+    const T = doc.totalChannels;
+    const next = new Float64Array(indices.length * T);
+    indices.forEach((src, i) => next.set(doc.frames.subarray(src * T, (src + 1) * T), i * T));
+    out.frames = next;
+    rebuildRows(out, indices);
+    report.push(`Her ${k}. kare tutuldu: ${doc.frameCount} → ${out.frameCount} kare.`);
+  }
+
+  if (opts.frameTime !== undefined) {
+    setFrameTime(out, opts.frameTime);
+    report.push(`Frame Time ${opts.frameTime} (${(1 / opts.frameTime).toFixed(2)} fps).`);
+  }
+
+  if (report.length === 0) report.push('Değişiklik yok.');
+  return { doc: out, report };
+}

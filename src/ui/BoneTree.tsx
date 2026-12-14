@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { BVHDoc } from '../core/types';
-import { getCell } from '../core/bvhDoc';
+import { frameRate, getCell } from '../core/bvhDoc';
 import { columnOf } from '../core/channels';
 
 interface Props {
@@ -64,7 +64,7 @@ export function BoneTree({ doc, selected, onSelect }: Props) {
       </div>
       <div className="tree-legend">
         {doc.nodes.length} joint · {doc.totalChannels} kanal · {doc.frameCount} kare ·{' '}
-        {(1 / Number(doc.frameTimeText || 1 / 24)).toFixed(1)} fps
+        {frameRate(doc).toFixed(1)} fps
       </div>
     </div>
   );

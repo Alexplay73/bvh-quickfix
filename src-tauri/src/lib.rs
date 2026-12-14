@@ -43,6 +43,15 @@ fn write_bvh(path: String, text: String) -> Result<Option<String>, String> {
     Ok(backed_up)
 }
 
+/// Path handed to the exe on the command line (`bvh-quickfix.exe clip.bvh`),
+/// so a file association or a drag onto the exe just works.
+#[tauri::command]
+fn startup_arg() -> Option<String> {
+    std::env::args()
+        .skip(1)
+        .find(|a| a.to_lowercase().ends_with(".bvh"))
+}
+
 #[tauri::command]
 fn load_recents(app: tauri::AppHandle) -> Result<Vec<String>, String> {
     let f = recents_file(&app)?;
@@ -72,7 +81,13 @@ fn push_recent(app: tauri::AppHandle, path: String) -> Result<Vec<String>, Strin
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![read_bvh, write_bvh, load_recents, push_recent])
+        .invoke_handler(tauri::generate_handler![
+            read_bvh,
+            write_bvh,
+            load_recents,
+            push_recent,
+            startup_arg
+        ])
         .run(tauri::generate_context!())
         .expect("error while running bvh-quickfix");
 }

@@ -141,6 +141,29 @@ export function parseBVH(text: string): BVHDoc {
   };
 }
 
+/**
+ * Legacy writers strip the decimal point from Frame Time too (`0041667` is
+ * 0.041667 s = 24 fps). Anything that already has a '.' is parsed normally.
+ */
+export function parseFrameTime(text: string): number {
+  const t = text.trim();
+  if (!t) return 1 / 24;
+  if (t.includes('.')) {
+    const v = parseFloat(t);
+    return Number.isFinite(v) && v > 0 ? v : 1 / 24;
+  }
+  if (!/^\d+$/.test(t)) return 1 / 24;
+  // '0.041667' with the point stripped is '0041667': the point goes back after
+  // the first digit, not at the front.
+  const v = parseFloat(`${t[0]}.${t.slice(1)}`);
+  return Number.isFinite(v) && v > 0 ? v : 1 / 24;
+}
+
+/** Frames per second of a document, derived from its Frame Time line. */
+export function frameRate(doc: BVHDoc): number {
+  return 1 / parseFrameTime(doc.frameTimeText);
+}
+
 /** Render one frame row from the numeric buffer. */
 export function renderRow(doc: BVHDoc, frame: number): string {
   const out: string[] = new Array(doc.totalChannels);
@@ -234,7 +257,7 @@ export function setDeclaredFrames(doc: BVHDoc, n: number): void {
 /** Rebuild the Frame Time: line (resample speed changes only this). */
 export function setFrameTime(doc: BVHDoc, v: number): void {
   const idx = doc.motionHeadRaw.findIndex((l) => l.trim().startsWith('Frame Time:'));
-  const text = String(v);
+  const text = String(Number(v.toFixed(6)));
   if (idx >= 0) doc.motionHeadRaw[idx] = `Frame Time: ${text}`;
   else doc.motionHeadRaw.push(`Frame Time: ${text}`);
   doc.frameTimeText = text;

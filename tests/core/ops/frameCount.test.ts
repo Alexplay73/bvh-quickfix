@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
-import { parseBVH, serializeBVH } from '../../../src/core/bvhDoc';
+import { parseBVH, parseFrameTime, serializeBVH } from '../../../src/core/bvhDoc';
 import { appendPose } from '../../../src/core/ops/appendPose';
 import { trim } from '../../../src/core/ops/trim';
 import { resample } from '../../../src/core/ops/resample';
@@ -47,7 +47,8 @@ describe('resample', () => {
   it('frameTime olcekler, satirlari degistirmez', () => {
     const out = resample(doc, { frameTime: 0.041667 / 2 });
     expect(out.doc.frameCount).toBe(352);
-    expect(serializeBVH(out.doc)).toMatch(/^Frame Time: 0\.0208335$/m);
+    expect(parseFrameTime(out.doc.frameTimeText)).toBeCloseTo(0.0208335, 5);
+    expect(out.doc.frameTimeText).toMatch(/^0\.0208\d+$/);
     expect(rowsOf(serializeBVH(out.doc))).toEqual(rowsOf(text));
   });
   it('keepEvery 2 satirlari yariya indirir', () => {

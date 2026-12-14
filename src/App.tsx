@@ -15,17 +15,26 @@ import { clampAxis } from './core/ops/clampAxis';
 import { sliderDelta } from './core/ops/sliderDelta';
 import { frame1NonZero, frame1Zero, injectTPose, removeTPose } from './core/ops/frame1';
 import { writeGlobals } from './core/globals';
-import { openBvhDialog, readBvh, saveDialog, loadRecents, pushRecent } from './platform/fileIo';
+import { frameRate } from './core/bvhDoc';
+import { openBvhDialog, readBvh, saveDialog, loadRecents, pushRecent, startupArg } from './platform/fileIo';
 
 export default function App() {
   const st = useDocStore();
   const { doc, selectedNode, frame, dirty, playing, lastReport } = st;
   const [recents, setRecents] = useState<string[]>([]);
   const [trimRange, setTrimRange] = useState<[number, number]>([0, 0]);
+
+  useEffect(() => {
+    if (doc) setTrimRange([0, Math.max(0, doc.frameCount - 1)]);
+  }, [doc?.frameCount, doc?.nodes.length]);
   const playRef = useRef<number | null>(null);
 
   useEffect(() => {
     loadRecents().then(setRecents).catch(() => setRecents([]));
+    startupArg()
+      .then((p) => (p ? openPath(p) : null))
+      .catch(() => null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // playback
@@ -35,7 +44,7 @@ export default function App() {
       playRef.current = null;
       return;
     }
-    const fps = 1 / Number(doc.frameTimeText || 1 / 24);
+    const fps = frameRate(doc);
     playRef.current = window.setInterval(() => {
       const cur = useDocStore.getState().frame;
       useDocStore.getState().setFrame(cur + 1 >= doc.frameCount ? 0 : cur + 1);

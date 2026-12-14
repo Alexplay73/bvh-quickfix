@@ -32,6 +32,10 @@ export async function saveDialog(defaultPath: string | null): Promise<string | n
   return picked ?? null;
 }
 
+export async function startupArg(): Promise<string | null> {
+  return invoke<string | null>('startup_arg');
+}
+
 export async function loadRecents(): Promise<string[]> {
   return invoke<string[]>('load_recents');
 }

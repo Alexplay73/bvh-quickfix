@@ -46,7 +46,7 @@ describe('quickfix zinciri uctan uca', () => {
   it('resample 30 fps Frame Time yazar, satirlari korur', () => {
     const doc = resample(parseBVH(raw), { frameTime: 1 / 30 }).doc;
     const text = serializeBVH(doc);
-    expect(text).toMatch(/^Frame Time: 0\.03333333333333333$/m);
+    expect(text).toMatch(/^Frame Time: 0\.033333$/m);
     const rows = (t: string) => t.replace(/\n$/, '').split('\n').slice(-352);
     expect(rows(text)).toEqual(rows(raw));
   });

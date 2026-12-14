@@ -56,6 +56,19 @@ export interface BVHDoc {
   tailEol: boolean;
 }
 
+/** Inclusive range for one rotation axis, in degrees. */
+export interface AxisRangeDeg {
+  min: number;
+  max: number;
+}
+
+/** Anatomical limits for one joint. Authoring layer only — SL clamps nothing. */
+export interface JointLimitDef {
+  x: AxisRangeDeg;
+  y: AxisRangeDeg;
+  z: AxisRangeDeg;
+}
+
 /** Every op returns a new document plus human-readable lines for the UI. */
 export interface Result {
   doc: BVHDoc;

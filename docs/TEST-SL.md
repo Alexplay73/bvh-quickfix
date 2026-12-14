@@ -23,8 +23,8 @@ Araç SL'ye yüklemez; doğrulama viewer'ın kendi BVH import dialoguyla yapıl�
 |---|---|
 | Exe boyutu | 3.46 MB |
 | NSIS kurulum | 1.29 MB |
-| Soğuk açılış (pencere görünene kadar, 3 koşu medyanı) | **69 ms** |
-| Test sayısı | 98 (15 dosya), hepsi geçiyor |
+| Soğuk açılış (pencere görünene kadar, 3 koşu medyanı) | **74 ms** |
+| Test sayısı | 117 (16 dosya), hepsi geçiyor |
 | `animation.bvh` tur (op yok → kaydet) | byte-identik |
 
 Görsel doğrulama: T-pose örnek dosyasıyla viewport'ta insan iskeleti doğru
@@ -32,3 +32,23 @@ Görsel doğrulama: T-pose örnek dosyasıyla viewport'ta insan iskeleti doğru
 
 Henüz yapılmayan: SL viewer'a gerçek upload (kullanıcı yapacak; kontrol
 listesi yukarıda).
+
+## Gözden geçirme sonrası düzeltmeler (2026-12-14)
+
+Bağımsız inceleme 4 kritik hata buldu; hepsi düzeltildi ve regresyon testi eklendi:
+
+1. **Geri al yalnız kare tamponunu geri alıyordu** → satır sayısını değiştiren bir op'tan
+   sonra Ctrl+Z, `Frames:` ve satır defterini op sonrası hâlde bırakıp kayıtta `NaN`
+   hücreler yazıyordu. Artık belgenin tamamı anlık görüntüleniyor.
+2. **Ondalık sayısı ilk noktalı token'dan alınıyordu** → ilk karesi `0.0` yazılmış bir
+   dosyada dokunulan satırın *dokunulmayan* hücreleri de 1 ondalığa kırpılıyordu.
+3. **`pad` örnekteki en kısa token'dan, `parseCell` NaN'ı 0'a yutuyordu** → bozuk satır
+   "düzenlenebilir" açılıp sıfıra yazılıyordu.
+4. **`injectTPose` kök Y'sini 1. motion kolonuna yazıyordu** → kök position kanalı
+   taşımıyorsa değer bir rotasyona düşüyordu.
+
+Ayrıca: `OFFSET` tokenleri motion lehçesiyle çözülüyordu (karma dosyada iskelet
+çöküyordu), `centreFloor` ayak bileğini zemine indiriyordu (taban ~20 birim gömülü
+kalıyordu), `Frames:` başlığı kayıtta onarılmıyordu, sürükle-bırak Windows'ta hiç
+tetiklenmiyordu, `limitClamp` önizlemesiz 2470 hücreyi yazıyordu, kirli belge onaysız
+kapanıyordu. Hepsi düzeltildi; test sayısı 117.

@@ -30,7 +30,7 @@ Op yalnız dokunduğu hücreleri, dosyanın kendi biçiminde yeniden yazar.
 
 ```bash
 npm install
-npm test              # 93 test
+npm test              # 117 test
 npm run tauri dev     # geliştirme penceresi
 npm run tauri build   # NSIS kurulum + exe
 ```

@@ -54,6 +54,8 @@ export interface BVHDoc {
   warnings: string[];
   /** The file ended with a newline; keep it that way on write. */
   tailEol: boolean;
+  /** Whitespace every motion row carries after its last token (' ' or ''). */
+  rowEpilogue: string;
 }
 
 /** Inclusive range for one rotation axis, in degrees. */

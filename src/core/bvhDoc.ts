@@ -90,6 +90,10 @@ export function parseBVH(text: string): BVHDoc {
   const format = detectCellFormat(sample);
   format.eol = eol;
 
+  // Legacy writers end every motion row with a space; re-rendered rows must too.
+  const firstRow = rawRows.find((r) => r.trim().length) ?? '';
+  const rowEpilogue = firstRow.slice(firstRow.trimEnd().length);
+
   const lineFrame: number[] = [];
   const framesArr: number[] = [];
   let frameCount = 0;
@@ -133,6 +137,7 @@ export function parseBVH(text: string): BVHDoc {
     editable: !bad,
     warnings,
     tailEol,
+    rowEpilogue,
   };
 }
 
@@ -141,7 +146,7 @@ export function renderRow(doc: BVHDoc, frame: number): string {
   const out: string[] = new Array(doc.totalChannels);
   const base = frame * doc.totalChannels;
   for (let c = 0; c < doc.totalChannels; c++) out[c] = formatCell(doc.frames[base + c], doc.format);
-  return out.join(' ');
+  return out.join(' ') + doc.rowEpilogue;
 }
 
 export function serializeBVH(doc: BVHDoc): string {

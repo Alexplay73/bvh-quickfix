@@ -11,8 +11,10 @@ interface DocState {
   playing: boolean;
   dirty: boolean;
   lastReport: string[];
-  /** Single-step undo: the frame buffer as it was before the last op. */
-  undoFrames: Float64Array | null;
+  /** Single-step undo: the whole document as it was before the last op. */
+  undoDoc: BVHDoc | null;
+  /** Dirty flag as it was before the last op. */
+  undoDirty: boolean;
   globals: Globals;
 
   load: (text: string, path: string | null) => void;
@@ -35,7 +37,8 @@ export const useDocStore = create<DocState>((set, get) => ({
   playing: false,
   dirty: false,
   lastReport: [],
-  undoFrames: null,
+  undoDoc: null,
+  undoDirty: false,
   globals: DEFAULT_GLOBALS,
 
   load: (text, path) => {
@@ -52,20 +55,24 @@ export const useDocStore = create<DocState>((set, get) => ({
       path,
       frame: 0,
       dirty: false,
-      undoFrames: null,
+      undoDoc: null,
+      undoDirty: false,
       selectedNode: doc.nodes[0]?.index ?? null,
       lastReport: doc.warnings,
       globals: parseGlobals(doc.globalsRaw) ?? DEFAULT_GLOBALS,
     }),
 
   apply: (fn) => {
-    const { doc, undoFrames } = get();
+    const { doc, dirty } = get();
     if (!doc) return;
     if (!doc.editable) {
       set({ lastReport: ['Dosya salt-okunur açıldı, düzenleme kapalı.'] });
       return;
     }
-    const before = doc.frames;
+    // Snapshot the *whole* document, not just the frame buffer: ops that change
+    // the frame count also rewrite rawRows/lineFrame/dirty and the Frames: line,
+    // and a frames-only undo would save NaN rows.
+    const before = cloneDoc(doc);
     const res = fn(doc);
     if (res.doc === doc) {
       set({ lastReport: res.report });
@@ -74,18 +81,24 @@ export const useDocStore = create<DocState>((set, get) => ({
     set({
       doc: res.doc,
       dirty: true,
-      undoFrames: new Float64Array(before),
+      undoDoc: before,
+      undoDirty: dirty,
       lastReport: res.report,
       frame: Math.min(get().frame, Math.max(0, res.doc.frameCount - 1)),
     });
   },
 
   undo: () => {
-    const { doc, undoFrames } = get();
-    if (!doc || !undoFrames) return;
-    const restored = cloneDoc(doc);
-    restored.frames = undoFrames;
-    set({ doc: restored, undoFrames: null, dirty: false, lastReport: ['Geri alındı.'], frame: 0 });
+    const { doc, undoDoc, undoDirty } = get();
+    if (!doc || !undoDoc) return;
+    set({
+      doc: cloneDoc(undoDoc),
+      undoDoc: null,
+      dirty: undoDirty,
+      lastReport: ['Geri alındı.'],
+      frame: 0,
+      selectedNode: undoDoc.nodes[Math.min(get().selectedNode ?? 0, undoDoc.nodes.length - 1)]?.index ?? null,
+    });
   },
 
   text: () => {

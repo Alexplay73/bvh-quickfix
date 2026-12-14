@@ -201,7 +201,7 @@ export default function App() {
           +loop
         </button>
         <span className="sep" />
-        <button onClick={() => st.undo()} disabled={!st.undoFrames} title="Ctrl+Z">
+        <button onClick={() => st.undo()} disabled={!st.undoDoc} title="Ctrl+Z">
           Geri al
         </button>
         <span className="spacer" />

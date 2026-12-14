@@ -1,7 +1,7 @@
 import type { BVHDoc, Result } from '../types';
 import { cloneDoc, getCell, rebuildRows, setCell } from '../bvhDoc';
 import { columnOf } from '../channels';
-import { parseCell } from '../format';
+import { parseScalar } from '../format';
 
 const AXES = ['X', 'Y', 'Z'] as const;
 
@@ -48,9 +48,16 @@ export function frame1NonZero(doc: BVHDoc, nudgeDeg = 0.1): Result {
   return { doc: out, report: [`${free.length} joint !Zero yapıldı (±${nudgeDeg}°): ${free.join(', ')}`] };
 }
 
-function rootRestY(doc: BVHDoc): number {
+/** Rest offset of the root, in the file's own units. */
+function rootRest(doc: BVHDoc): [number, number, number] {
   const root = doc.nodes[0];
-  return parseCell(root.offsetText[1], doc.format);
+  return root.offsetText.map((t) => parseScalar(t, doc.format)) as [number, number, number];
+}
+
+/** Root position channels in X/Y/Z order; null where the joint has none. */
+function rootPosColumns(doc: BVHDoc): (number | null)[] {
+  const root = doc.nodes[0];
+  return (['X', 'Y', 'Z'] as const).map((a) => columnOf(root, a, 'position'));
 }
 
 /** Write the reference stance as frame 1. Ops that free joints must run first. */
@@ -59,17 +66,31 @@ export function injectTPose(doc: BVHDoc): Result {
   const T = doc.totalChannels;
   const next = new Float64Array((doc.frameCount + 1) * T);
   next.set(doc.frames, T);
-  next[1] = rootRestY(doc);
+  // Write the rest height into the root's *position* channels, wherever they
+  // are: the first cell of a row is a rotation in most files.
+  const rest = rootRest(doc);
+  const cols = rootPosColumns(doc);
+  cols.forEach((col, i) => {
+    if (col !== null) next[col] = rest[i];
+  });
   out.frames = next;
   rebuildRows(out, [-1, ...Array.from({ length: doc.frameCount }, (_, i) => i)]);
-  return { doc: out, report: ['Başa T-pose referans karesi eklendi.'] };
+  const report = ['Başa T-pose referans karesi eklendi.'];
+  if (cols.every((c) => c === null)) report.push('Kök jointte position kanalı yok: kare tümüyle sıfır yazıldı.');
+  return { doc: out, report };
 }
 
 /** Drop a leading all-zero frame, undoing injectTPose. */
 export function removeTPose(doc: BVHDoc): Result {
   const T = doc.totalChannels;
   const first = doc.frames.subarray(0, T);
-  const isTPose = first.every((v, i) => (i === 1 ? Math.abs(v - rootRestY(doc)) < 1e-6 : Math.abs(v) < 1e-6));
+  const rest = rootRest(doc);
+  const cols = rootPosColumns(doc);
+  const expected = (i: number) => {
+    const k = cols.indexOf(i);
+    return k < 0 ? 0 : rest[k];
+  };
+  const isTPose = first.every((v, i) => Math.abs(v - expected(i)) < 1e-6);
   if (!isTPose || doc.frameCount < 2) return { doc, report: ['T-pose yok, değişiklik yok.'] };
   const out = cloneDoc(doc);
   out.frames = new Float64Array(doc.frames.subarray(T));

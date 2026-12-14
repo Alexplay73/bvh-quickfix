@@ -14,6 +14,8 @@ export interface BVHNode {
   /** Leading whitespace of the node's declaration line. */
   indent: string;
   isRoot: boolean;
+  /** OFFSET tokens of this node's End Site, when it has one (raw, verbatim). */
+  endSiteOffset?: [string, string, string];
 }
 
 /** Number formatting dialect recovered from the file. */
@@ -56,6 +58,8 @@ export interface BVHDoc {
   tailEol: boolean;
   /** Whitespace every motion row carries after its last token (' ' or ''). */
   rowEpilogue: string;
+  /** Leading whitespace every motion row carries before its first token. */
+  rowPrefix: string;
 }
 
 /** Inclusive range for one rotation axis, in degrees. */

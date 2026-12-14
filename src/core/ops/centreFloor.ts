@@ -2,7 +2,7 @@ import type { BVHDoc, Result } from '../types';
 import { cloneDoc, getCell, setCell } from '../bvhDoc';
 import { columnOf, getAxis } from '../channels';
 import { apply, localRotation, mul, IDENTITY, type Mat3 } from '../mat3';
-import { parseCell } from '../format';
+import { parseScalar } from '../format';
 
 export interface Bounds {
   minY: number;
@@ -12,41 +12,71 @@ export interface Bounds {
 
 const FOOT = /(foot|ankle|toe)/i;
 
+interface World {
+  pos: Map<number, [number, number, number]>;
+  rot: Map<number, Mat3>;
+}
+
+function computeWorld(doc: BVHDoc, frame: number): World {
+  const pos = new Map<number, [number, number, number]>();
+  const rot = new Map<number, Mat3>();
+  const f = Math.min(Math.max(frame, 0), Math.max(0, doc.frameCount - 1));
+  for (const node of doc.nodes) {
+    const offset = node.offsetText.map((t) => parseScalar(t, doc.format)) as [number, number, number];
+    const local = localRotation(node.channels, (a) => getAxis(doc, f, node, a, 'rotation'));
+    if (node.parentIndex === null) {
+      pos.set(node.index, [
+        offset[0] + getAxis(doc, f, node, 'X', 'position'),
+        offset[1] + getAxis(doc, f, node, 'Y', 'position'),
+        offset[2] + getAxis(doc, f, node, 'Z', 'position'),
+      ]);
+      rot.set(node.index, local);
+      continue;
+    }
+    const parentPos = pos.get(node.parentIndex)!;
+    const parentRot = rot.get(node.parentIndex) ?? IDENTITY;
+    const moved = apply(parentRot, offset);
+    pos.set(node.index, [parentPos[0] + moved[0], parentPos[1] + moved[1], parentPos[2] + moved[2]]);
+    rot.set(node.index, mul(parentRot, local));
+  }
+  return { pos, rot };
+}
+
 /**
  * World positions of every joint for one frame, in the file's own units.
  * Offsets are rest offsets; the frame's rotations are composed down the chain.
  */
 export function computeJointWorld(doc: BVHDoc, frame: number): Map<number, [number, number, number]> {
-  const world = new Map<number, [number, number, number]>();
-  const rots = new Map<number, Mat3>();
-  const f = Math.min(Math.max(frame, 0), doc.frameCount - 1);
-  for (const node of doc.nodes) {
-    const offset = node.offsetText.map((t) => parseCell(t, doc.format)) as [number, number, number];
-    const local = localRotation(node.channels, (a) => getAxis(doc, f, node, a, 'rotation'));
-    if (node.parentIndex === null) {
-      world.set(node.index, [
-        offset[0] + getAxis(doc, f, node, 'X', 'position'),
-        offset[1] + getAxis(doc, f, node, 'Y', 'position'),
-        offset[2] + getAxis(doc, f, node, 'Z', 'position'),
-      ]);
-      rots.set(node.index, local);
-      continue;
-    }
-    const parentPos = world.get(node.parentIndex)!;
-    const parentRot = rots.get(node.parentIndex) ?? IDENTITY;
-    const moved = apply(parentRot, offset);
-    world.set(node.index, [parentPos[0] + moved[0], parentPos[1] + moved[1], parentPos[2] + moved[2]]);
-    rots.set(node.index, mul(parentRot, local));
-  }
-  return world;
+  return computeWorld(doc, frame).pos;
 }
 
-/** Feet-only bounds: lowest Y, and the X/Z midpoint between the two feet. */
+/** World position of a node's End Site (the toe/finger tip), if it has one. */
+export function computeEndSiteWorld(doc: BVHDoc, frame: number): Map<number, [number, number, number]> {
+  const { pos, rot } = computeWorld(doc, frame);
+  const out = new Map<number, [number, number, number]>();
+  for (const node of doc.nodes) {
+    if (!node.endSiteOffset) continue;
+    const local = node.endSiteOffset.map((t) => parseScalar(t, doc.format)) as [number, number, number];
+    const p = pos.get(node.index)!;
+    const moved = apply(rot.get(node.index) ?? IDENTITY, local);
+    out.set(node.index, [p[0] + moved[0], p[1] + moved[1], p[2] + moved[2]]);
+  }
+  return out;
+}
+
+/**
+ * Feet-only bounds: lowest Y, and the X/Z midpoint between the two feet.
+ * The lowest point is taken over the End Site tips as well — the ankle sits
+ * ~20 units above the floor, so measuring joints alone buries the avatar.
+ */
 export function computeStandingBounds(doc: BVHDoc, frame: number): Bounds {
   const world = computeJointWorld(doc, frame);
+  const tips = computeEndSiteWorld(doc, frame);
   const feet = doc.nodes.filter((n) => FOOT.test(n.rawName));
-  const pts = (feet.length ? feet : doc.nodes).map((n) => world.get(n.index)!);
-  const minY = Math.min(...pts.map((p) => p[1]));
+  const base = feet.length ? feet : doc.nodes;
+  const pts = base.map((n) => world.get(n.index)!);
+  const lowPts = [...pts, ...base.map((n) => tips.get(n.index)).filter((p): p is [number, number, number] => !!p)];
+  const minY = Math.min(...lowPts.map((p) => p[1]));
   const xs = pts.map((p) => p[0]);
   const zs = pts.map((p) => p[2]);
   return {

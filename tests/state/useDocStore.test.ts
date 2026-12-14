@@ -44,6 +44,37 @@ describe('useDocStore', () => {
     expect(useDocStore.getState().lastReport.join(' ')).toMatch(/salt-okunur/i);
   });
 
+  it('satir sayisini degistiren op de tam geri alinir', async () => {
+    const { appendPose } = await import('../../src/core/ops/appendPose');
+    const { trim } = await import('../../src/core/ops/trim');
+    const { injectTPose } = await import('../../src/core/ops/frame1');
+    for (const op of [
+      (d: Parameters<typeof appendPose>[0]) => appendPose(d, 'hold', 10),
+      (d: Parameters<typeof appendPose>[0]) => trim(d, 10, 109),
+      (d: Parameters<typeof appendPose>[0]) => injectTPose(d),
+    ]) {
+      useDocStore.getState().load(text, 'C:/tmp/test.bvh');
+      useDocStore.getState().apply((d) => clampAxis(d, 0, 'X'));
+      const afterFirst = useDocStore.getState().text();
+      useDocStore.getState().apply(op);
+      expect(useDocStore.getState().doc!.frameCount).not.toBe(352);
+      useDocStore.getState().undo();
+      expect(useDocStore.getState().doc!.frameCount).toBe(352);
+      // undo must restore the document as it was *before the last op*, not just
+      // a frame buffer: rows, lineFrame and the Frames: line all have to agree.
+      expect(useDocStore.getState().text()).toBe(afterFirst);
+    }
+  });
+
+  it('kaydedilen metin NaN token icermez', async () => {
+    const { appendPose } = await import('../../src/core/ops/appendPose');
+    useDocStore.getState().apply((d) => clampAxis(d, 0, 'X'));
+    useDocStore.getState().apply((d) => appendPose(d, 'hold', 10));
+    useDocStore.getState().undo();
+    const out = useDocStore.getState().text();
+    expect(out).not.toMatch(/NaN/i);
+  });
+
   it('ikinci apply tek adimlik gecmisi korur (yalniz son op geri alinir)', () => {
     const st = useDocStore.getState();
     st.apply((d) => clampAxis(d, 0, 'X'));

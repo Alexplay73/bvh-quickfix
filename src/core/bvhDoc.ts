@@ -68,6 +68,11 @@ export function parseBVH(text: string): BVHDoc {
     } else if (t.startsWith('OFFSET ') && pending && !inEndSite) {
       const p = t.split(/\s+/).slice(1, 4);
       pending.offsetText = [p[0] ?? '0', p[1] ?? '0', p[2] ?? '0'];
+    } else if (t.startsWith('OFFSET ') && pending && inEndSite) {
+      // The End Site offset is where the foot/toe tip actually is: the floor
+      // has to be measured from it, not from the ankle joint.
+      const p = t.split(/\s+/).slice(1, 4);
+      pending.endSiteOffset = [p[0] ?? '0', p[1] ?? '0', p[2] ?? '0'];
     } else if (t.startsWith('CHANNELS ') && pending && !inEndSite) {
       const parts = t.split(/\s+/);
       const count = parseInt(parts[1], 10) || 0;
@@ -91,8 +96,11 @@ export function parseBVH(text: string): BVHDoc {
   format.eol = eol;
 
   // Legacy writers end every motion row with a space; re-rendered rows must too.
-  const firstRow = rawRows.find((r) => r.trim().length) ?? '';
-  const rowEpilogue = firstRow.slice(firstRow.trimEnd().length);
+  // Take the most common prefix/epilogue so one hand-edited row cannot decide
+  // the shape of every row the tool writes back.
+  const bodyRows = rawRows.filter((r) => r.trim().length);
+  const rowPrefix = mostCommon(bodyRows.map((r) => r.slice(0, r.length - r.trimStart().length)));
+  const rowEpilogue = mostCommon(bodyRows.map((r) => r.slice(r.trimEnd().length)));
 
   const lineFrame: number[] = [];
   const framesArr: number[] = [];
@@ -109,7 +117,9 @@ export function parseBVH(text: string): BVHDoc {
       warnings.push(`Satır ${dataStart + i + 1}: ${toks.length} token (beklenen ${totalChannels})`);
     }
     for (let c = 0; c < totalChannels; c++) {
-      framesArr.push(toks[c] === undefined ? 0 : parseCell(toks[c], format));
+      const v = toks[c] === undefined ? NaN : parseCell(toks[c], format);
+      // a broken cell must not poison the whole buffer with NaN
+      framesArr.push(Number.isFinite(v) ? v : 0);
     }
     frameCount++;
   });
@@ -138,7 +148,24 @@ export function parseBVH(text: string): BVHDoc {
     warnings,
     tailEol,
     rowEpilogue,
+    rowPrefix,
   };
+}
+
+/** Most frequent string in a list; first value wins ties and empty lists. */
+function mostCommon(values: string[]): string {
+  if (values.length === 0) return '';
+  const hist = new Map<string, number>();
+  for (const v of values) hist.set(v, (hist.get(v) ?? 0) + 1);
+  let best = values[0];
+  let bestCount = -1;
+  for (const [v, c] of hist) {
+    if (c > bestCount) {
+      best = v;
+      bestCount = c;
+    }
+  }
+  return best;
 }
 
 /**
@@ -169,11 +196,16 @@ export function renderRow(doc: BVHDoc, frame: number): string {
   const out: string[] = new Array(doc.totalChannels);
   const base = frame * doc.totalChannels;
   for (let c = 0; c < doc.totalChannels; c++) out[c] = formatCell(doc.frames[base + c], doc.format);
-  return out.join(' ') + doc.rowEpilogue;
+  return doc.rowPrefix + out.join(' ') + doc.rowEpilogue;
 }
 
 export function serializeBVH(doc: BVHDoc): string {
   const eol = doc.format.eol;
+  // A stale Frames: line makes the viewer drop or duplicate rows; a save must
+  // never leave a document that contradicts itself.
+  if (doc.declaredFrames !== null && doc.declaredFrames !== doc.frameCount) {
+    setDeclaredFrames(doc, doc.frameCount);
+  }
   const rows: string[] = [];
   let nextFrame = 0;
   doc.rawRows.forEach((raw, i) => {
@@ -202,6 +234,8 @@ export function cloneDoc(doc: BVHDoc): BVHDoc {
     lineFrame: [...doc.lineFrame],
     dirty: [...doc.dirty],
     warnings: [...doc.warnings],
+    rowPrefix: doc.rowPrefix,
+    rowEpilogue: doc.rowEpilogue,
   };
 }
 

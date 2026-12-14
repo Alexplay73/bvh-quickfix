@@ -3,3 +3,7 @@ dist/
 src-tauri/target/
 .superpowers/
 *.bak
+src-tauri/gen/
+src-tauri/Cargo.lock
+package-lock.json
+tsconfig.tsbuildinfo

@@ -20,9 +20,11 @@ export interface Globals {
   emote: string | null;
 }
 
+/** loop in/out are fractions of the clip duration; 0..1 is what the loader
+ *  itself uses for a bare `loop = true` (llbvhloader.cpp). */
 export const DEFAULT_GLOBALS: Globals = {
   priority: 3,
-  loop: { enabled: true, in: 1, out: 1 },
+  loop: { enabled: true, in: 0, out: 1 },
   easeIn: 0.3,
   easeOut: 0.3,
   hand: null,
@@ -36,7 +38,7 @@ export const DEFAULT_GLOBALS: Globals = {
 export function parseGlobals(raw: string[]): Globals | null {
   const start = raw.findIndex((l) => l.trim() === '[GLOBALS]');
   if (start < 0) return null;
-  const g: Globals = { ...DEFAULT_GLOBALS, loop: { enabled: false, in: 1, out: 1 } };
+  const g: Globals = { ...DEFAULT_GLOBALS, loop: { enabled: false, in: 0, out: 1 } };
   for (const line of raw.slice(start + 1)) {
     const t = line.trim();
     if (!t || t.startsWith('#') || t.startsWith('[')) continue;
@@ -51,7 +53,7 @@ export function parseGlobals(raw: string[]): Globals | null {
       if (parts.length >= 2 && !Number.isNaN(inOut[0]) && !Number.isNaN(inOut[1])) {
         g.loop = { enabled: true, in: inOut[0], out: inOut[1] };
       } else {
-        g.loop = { enabled: val.toLowerCase() === 'true', in: 1, out: 1 };
+        g.loop = { enabled: val.toLowerCase() === 'true', in: 0, out: 1 };
       }
     } else if (key === 'easein') g.easeIn = parseFloat(val) || 0;
     else if (key === 'easeout') g.easeOut = parseFloat(val) || 0;

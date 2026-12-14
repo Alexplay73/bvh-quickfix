@@ -67,3 +67,27 @@ kapanıyordu. Hepsi düzeltildi; test sayısı 117.
 
 Hedef kısayolun `target\release`'a değil kurulu kopyaya bakması önemli: `cargo clean`
 kısayolu öldürmüyor artık.
+
+## Kapatma davranışı (düzeltildi)
+
+Şikâyet: çarpıya basınca pencere kapanmıyordu. İki ayrı hata üst üste binmişti:
+
+1. **`onCloseRequested` pencereyi kendisi kapatıyor** (`destroy()`), ama
+   `core:window:allow-destroy` yetkisi `capabilities/default.json`'da yoktu.
+   Bu yüzden her kapatma isteği sessizce yutuluyordu — temiz dosyada bile.
+   (Tauri v2'de bir close listener'ı varsa pencere artık kendi kendine kapanmaz;
+   kapatma işini JS yapar.)
+2. Onay için `window.confirm` kullanılmıştı; WebView2 bunu Tauri içinde
+   bastırdığı için hep `false` dönüyordu → `preventDefault()` → kilit.
+
+Artık: onay uygulama içi modal, odak **Vazgeç**'te (Enter düzenlemeyi çöpe atmaz),
+"Kaydetmeden kapat" açıkça kırmızı. Native diyalog kaldırıldı.
+
+Doğrulanan dört yol (UI Automation ile, kurulu exe üzerinde):
+
+| durum | sonuç |
+|---|---|
+| temiz dosya + çarpı | pencere kapanır |
+| düzenleme var + çarpı | modal çıkar, pencere açık kalır |
+| modal → Vazgeç | modal kapanır, düzenleme ve Geri al korunur |
+| modal → Kaydetmeden kapat | pencere kapanır |

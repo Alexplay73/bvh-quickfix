@@ -133,6 +133,29 @@ input[type="number"] { width: 72px; }
 .status .warn { color: var(--warn); }
 .status .report-line { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  z-index: 100;
+}
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px 20px;
+  max-width: 420px;
+  display: grid;
+  gap: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+.modal h2 { margin: 0; font-size: 14px; }
+.modal p { margin: 0; color: var(--muted); font-size: 12px; }
+.modal .actions { display: flex; gap: 8px; justify-content: flex-end; }
+.modal .danger { border-color: var(--warn); color: var(--warn); }
+
 .empty { display: grid; place-content: center; gap: 12px; height: 100%; text-align: center; }
 .empty h1 { margin: 0; font-size: 20px; font-weight: 600; }
 .recents { display: grid; gap: 2px; justify-items: start; margin-top: 8px; }

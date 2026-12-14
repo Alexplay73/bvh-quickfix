@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ask } from '@tauri-apps/plugin-dialog';
 import { useDocStore } from './state/useDocStore';
 import { BoneTree } from './ui/BoneTree';
 import { Inspector } from './ui/Inspector';
@@ -25,6 +26,7 @@ import {
   startupArg,
   onFileDrop,
   onCloseGuard,
+  closeWindow,
 } from './platform/fileIo';
 
 export default function App() {
@@ -136,11 +138,16 @@ export default function App() {
     };
   }, [openPath]);
 
-  // Never throw away unsaved edits on close.
+  // Never throw away unsaved edits on close: the guard asks in-app so the safe
+  // answer (Vazgeç) is the one that holds focus.
   useEffect(() => {
-    void onCloseGuard(() => useDocStore.getState().dirty).catch(() => null);
+    void onCloseGuard(
+      () => useDocStore.getState().dirty,
+      () => setCloseAsk(true)
+    ).catch(() => null);
   }, []);
 
+  const [closeAsk, setCloseAsk] = useState(false);
   const selIdxForPreview = selectedNode ?? 0;
   const limitPreview = useMemo(
     () => (doc ? limitClampPreview(doc, [selIdxForPreview]) : undefined),
@@ -284,9 +291,17 @@ export default function App() {
             disabled={disabled}
             onDelta={(axis, delta, only) => apply((d) => sliderDelta(d, selIdx, axis, delta, only ? frame : undefined))}
             onClamp={(axis) => apply((d) => clampAxis(d, selIdx, axis))}
-            onLimit={() => {
+            onLimit={async () => {
               const n = limitPreview?.cells ?? 0;
-              if (n > 200 && !window.confirm(`${n} hücre değişecek. Devam edilsin mi?`)) return;
+              if (n > 200) {
+                const ok = await ask(`${n} hücre değişecek. Devam edilsin mi?`, {
+                  title: "Limit'e çek",
+                  kind: 'warning',
+                  okLabel: 'Uygula',
+                  cancelLabel: 'Vazgeç',
+                });
+                if (!ok) return;
+              }
               apply((d) => limitClamp(d, [selIdx]));
             }}
             limitPreview={limitPreview}
@@ -307,6 +322,27 @@ export default function App() {
         {doc.warnings.length > 0 && <span className="warn">{doc.warnings.length} uyarı</span>}
         <span className="report-line">{lastReport.join(' · ')}</span>
       </footer>
+
+      {closeAsk && (
+        <div className="modal-backdrop">
+          <div className="modal" role="dialog" aria-modal="true">
+            <h2>Kaydedilmemiş değişiklikler var</h2>
+            <p>
+              Kapatırsan son düzenlemeler kaybolur. Önce kaydetmek için Vazgeç'e
+              bas, sonra Ctrl+S.
+            </p>
+            <div className="actions">
+              {/* Focus lands here on purpose: Enter must not discard an edit. */}
+              <button autoFocus onClick={() => setCloseAsk(false)}>
+                Vazgeç
+              </button>
+              <button className="danger" onClick={() => void closeWindow()}>
+                Kaydetmeden kapat
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -60,14 +60,35 @@ export async function onFileDrop(cb: (path: string) => void): Promise<() => void
   });
 }
 
-/** Ask before throwing away unsaved edits when the window closes. */
-export async function onCloseGuard(isDirty: () => boolean): Promise<void> {
+/**
+ * Intercept the window close so unsaved edits are never dropped silently.
+ *
+ * Two traps live here:
+ * - `window.confirm` is unusable: WebView2 suppresses script dialogs inside
+ *   Tauri, so it resolves to `false` and the window becomes impossible to close.
+ * - The API closes the window itself via `destroy()`, which needs
+ *   `core:window:allow-destroy` in the capability file. Without it the close is
+ *   swallowed and the window just sits there.
+ *
+ * The question is asked in the app (not a native box) so the *safe* answer can
+ * hold focus: Enter must never discard an edit.
+ */
+export async function onCloseGuard(
+  isDirty: () => boolean,
+  onDirtyClose: () => void
+): Promise<void> {
   const { getCurrentWindow } = await import('@tauri-apps/api/window');
-  await getCurrentWindow().onCloseRequested(async (event) => {
+  await getCurrentWindow().onCloseRequested((event) => {
     if (!isDirty()) return;
-    const discard = window.confirm('Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?');
-    if (!discard) event.preventDefault();
+    event.preventDefault();
+    onDirtyClose();
   });
+}
+
+/** Close for real, after the user confirmed (or when nothing was dirty). */
+export async function closeWindow(): Promise<void> {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  await getCurrentWindow().destroy();
 }
 
 export { backupPath, isBvhPath };

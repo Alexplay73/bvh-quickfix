@@ -52,3 +52,18 @@ Ayrıca: `OFFSET` tokenleri motion lehçesiyle çözülüyordu (karma dosyada is
 kalıyordu), `Frames:` başlığı kayıtta onarılmıyordu, sürükle-bırak Windows'ta hiç
 tetiklenmiyordu, `limitClamp` önizlemesiz 2470 hücreyi yazıyordu, kirli belge onaysız
 kapanıyordu. Hepsi düzeltildi; test sayısı 117.
+
+## Kurulum (per-user)
+
+`BVH QuickFix_0.1.0_x64-setup.exe` sessiz kuruldu (`/S`), exit 0:
+
+| | |
+|---|---|
+| Kurulum yeri | `%LOCALAPPDATA%\BVH QuickFix\` (per-user, yönetici gerekmez) |
+| exe | `bvh-quickfix.exe` 3.471.360 bayt |
+| Kaldırıcı | `uninstall.exe`, Denetim Masası'nda "BVH QuickFix 0.1.0 / emrah" |
+| Kısayollar | masaüstü + Başlat menüsü, ikisi de kurulu exe'yi gösteriyor |
+| Kurulu exe soğuk açılış | 269 ms (ilk çalıştırma, antivirüs taraması dahil) |
+
+Hedef kısayolun `target\release`'a değil kurulu kopyaya bakması önemli: `cargo clean`
+kısayolu öldürmüyor artık.

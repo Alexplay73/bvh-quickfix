@@ -24,11 +24,14 @@ export function frame1Zero(doc: BVHDoc, nodeIndices: number[]): Result {
   for (const i of nodeIndices) {
     const node = doc.nodes[i];
     if (!node) continue;
+    let any = false;
     for (const a of AXES) {
       const col = columnOf(node, a, 'rotation');
-      if (col !== null) setCell(out, 0, col, 0);
+      if (col === null) continue;
+      setCell(out, 0, col, 0);
+      any = true;
     }
-    done.push(node.rawName);
+    if (any) done.push(node.rawName);
   }
   return { doc: out, report: done.length ? [`1. frame'de sıfırlandı: ${done.join(', ')}`] : ['Seçim yok.'] };
 }
@@ -45,7 +48,10 @@ export function frame1NonZero(doc: BVHDoc, nudgeDeg = 0.1): Result {
       if (getCell(out, 0, col) === 0) setCell(out, 0, col, nudgeDeg);
     }
   }
-  return { doc: out, report: [`${free.length} joint !Zero yapıldı (±${nudgeDeg}°): ${free.join(', ')}`] };
+  return {
+    doc: out,
+    report: [`${free.length} joint sıfırdan çıkarıldı (her eksene +${nudgeDeg}°): ${free.join(', ')}`],
+  };
 }
 
 /** Rest offset of the root, in the file's own units. */

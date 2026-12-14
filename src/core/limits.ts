@@ -86,6 +86,14 @@ export function resolveLimitName(raw: string): string {
   return LEGACY_TO_SL[raw] ?? raw;
 }
 
+/** True when the table actually knows this bone (not the ±45 fallback). */
+export function hasLimit(boneName: string): boolean {
+  return (
+    !!EXPLICIT_LIMITS[boneName] ||
+    (/^mHand(Left|Right)$/.test(boneName) || boneName.startsWith('mFace'))
+  );
+}
+
 export function getLimit(boneName: string): JointLimitDef {
   if (EXPLICIT_LIMITS[boneName]) return EXPLICIT_LIMITS[boneName];
   if (boneName.startsWith('mHand') && boneName.endsWith('Left')) {

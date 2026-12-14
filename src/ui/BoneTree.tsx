@@ -3,6 +3,14 @@ import type { BVHDoc } from '../core/types';
 import { frameRate, getCell } from '../core/bvhDoc';
 import { columnOf } from '../core/channels';
 
+/** One-line description of the number dialect, so a wrong guess is visible. */
+export function describeFormat(doc: BVHDoc): string {
+  const f = doc.format;
+  return f.mode === 'fixed'
+    ? `örtük ondalık, ${f.decimals} hane, en az ${f.pad} karakter`
+    : `ondalıklı, ${f.decimals} hane`;
+}
+
 interface Props {
   doc: BVHDoc;
   selected: number | null;
@@ -65,6 +73,9 @@ export function BoneTree({ doc, selected, onSelect }: Props) {
       <div className="tree-legend">
         {doc.nodes.length} joint · {doc.totalChannels} kanal · {doc.frameCount} kare ·{' '}
         {frameRate(doc).toFixed(1)} fps
+        <br />
+        Sayı biçimi: {describeFormat(doc)}
+        {!doc.editable && <span className="bad"> · salt-okunur</span>}
       </div>
     </div>
   );

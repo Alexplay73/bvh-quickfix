@@ -44,4 +44,30 @@ export async function pushRecent(path: string): Promise<string[]> {
   return invoke<string[]>('push_recent', { path });
 }
 
+/**
+ * Native OS drag-drop. On Windows the WebView swallows HTML5 `drop` events when
+ * Tauri's drag-drop handler is enabled, and File.path does not exist in v2, so
+ * this is the only path that actually fires.
+ */
+export async function onFileDrop(cb: (path: string) => void): Promise<() => void> {
+  const { getCurrentWebview } = await import('@tauri-apps/api/webview');
+  return getCurrentWebview().onDragDropEvent((event) => {
+    const p = event.payload;
+    if (p.type === 'drop' && p.paths.length > 0) {
+      const first = p.paths.find((f) => isBvhPath(f)) ?? p.paths[0];
+      cb(first);
+    }
+  });
+}
+
+/** Ask before throwing away unsaved edits when the window closes. */
+export async function onCloseGuard(isDirty: () => boolean): Promise<void> {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window');
+  await getCurrentWindow().onCloseRequested(async (event) => {
+    if (!isDirty()) return;
+    const discard = window.confirm('Kaydedilmemiş değişiklikler var. Yine de kapatılsın mı?');
+    if (!discard) event.preventDefault();
+  });
+}
+
 export { backupPath, isBvhPath };

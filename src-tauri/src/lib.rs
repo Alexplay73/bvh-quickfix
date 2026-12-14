@@ -17,29 +17,46 @@ fn recents_file(app: &tauri::AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Read a BVH file and hand the text to the frontend.
+///
+/// Decoded as UTF-8 with replacement, never rejected: years-old SL files carry
+/// cp1254 comments and accented joint names, and refusing to open them is worse
+/// than showing one odd character (which the tool never rewrites anyway).
 #[tauri::command]
 fn read_bvh(path: String) -> Result<Opened, String> {
-    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {}", path, e))?;
+    let bytes = fs::read(&path).map_err(|e| format!("{}: {}", path, e))?;
+    let text = match String::from_utf8(bytes) {
+        Ok(t) => t,
+        Err(e) => String::from_utf8_lossy(e.as_bytes()).into_owned(),
+    };
     Ok(Opened { path, text })
 }
 
-/// Write the document. The first overwrite of an existing file drops a
-/// `<name>.bvh.bak` sidecar so a bad op is always recoverable.
+/// Write the document atomically, after refreshing `<name>.bvh.bak`.
+///
+/// The backup is rewritten on every save (not just the first): a `.bak` from
+/// three sessions ago protects nothing. The target is written to a temp file in
+/// the same directory and renamed, so a crash mid-write cannot truncate the
+/// user's animation.
 #[tauri::command]
 fn write_bvh(path: String, text: String) -> Result<Option<String>, String> {
     let p = Path::new(&path);
+    if let Some(parent) = p.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+    }
     let mut backed_up = None;
     if p.exists() {
         let bak = PathBuf::from(format!("{}.bak", path));
-        if !bak.exists() {
-            fs::copy(p, &bak).map_err(|e| e.to_string())?;
-            backed_up = Some(bak.to_string_lossy().to_string());
-        }
+        fs::copy(p, &bak).map_err(|e| e.to_string())?;
+        backed_up = Some(bak.to_string_lossy().to_string());
     }
-    if let Some(parent) = p.parent() {
-        fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    fs::write(p, text).map_err(|e| e.to_string())?;
+    let tmp = PathBuf::from(format!("{}.tmp{}", path, std::process::id()));
+    fs::write(&tmp, text.as_bytes()).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, p).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        e.to_string()
+    })?;
     Ok(backed_up)
 }
 

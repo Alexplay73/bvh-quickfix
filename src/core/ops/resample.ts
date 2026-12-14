@@ -13,12 +13,19 @@ export function resample(doc: BVHDoc, opts: { keepEvery?: number; frameTime?: nu
   if (opts.keepEvery && opts.keepEvery > 1) {
     const k = Math.floor(opts.keepEvery);
     const indices = Array.from({ length: Math.ceil(doc.frameCount / k) }, (_, i) => i * k);
+    // Never drop the closing pose: in a looping clip that is the frame that
+    // matches the first one, and losing it makes the loop snap.
+    const last = doc.frameCount - 1;
+    if (indices[indices.length - 1] !== last) indices.push(last);
     const T = doc.totalChannels;
     const next = new Float64Array(indices.length * T);
     indices.forEach((src, i) => next.set(doc.frames.subarray(src * T, (src + 1) * T), i * T));
     out.frames = next;
     rebuildRows(out, indices);
     report.push(`Her ${k}. kare tutuldu: ${doc.frameCount} → ${out.frameCount} kare.`);
+    if (opts.frameTime === undefined) {
+      report.push('Frame Time değişmedi: klip aynı sürede daha az kareyle oynar (hızlanır).');
+    }
   }
 
   if (opts.frameTime !== undefined) {

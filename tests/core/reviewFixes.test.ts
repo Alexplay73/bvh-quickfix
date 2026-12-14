@@ -128,14 +128,55 @@ describe('Frames: basligi kayitta onarilir', () => {
   });
 });
 
-describe('satir onek ve son ek korunur', () => {
-  it('girintili satirlar yeniden basildiginda girinti korunur', () => {
-    const indent = real.split('\n').map((l, i) => l).filter((l) => /^\s+\d/.test(l));
-    if (indent.length === 0) return;
+describe('limit onizlemesi ve globals', () => {
+  it('onizleme sayisi gercek uygulamayla ayni', async () => {
+    const { limitClamp, limitClampPreview } = await import('../../src/core/ops/limitClamp');
     const doc = parseBVH(real);
+    const preview = limitClampPreview(doc);
+    const applied = limitClamp(doc);
+    const m = applied.report[0].match(/^(\d+) hücre/);
+    if (m) expect(Number(m[1])).toBe(preview.cells);
+    else expect(preview.cells).toBe(0);
+  });
+
+  it('priority adi da okunur', async () => {
+    const { parsePriority } = await import('../../src/core/globals');
+    expect(parsePriority('HIGHEST')).toBe(4);
+    expect(parsePriority('4')).toBe(4);
+    expect(parsePriority('MEDIUM')).toBe(1);
+  });
+
+  it('motion blogundaki bos satir op sonrasi korunur', async () => {
+    const { appendPose } = await import('../../src/core/ops/appendPose');
+    const lines = real.replace(/\n$/, '').split('\n');
+    lines.splice(lines.length - 5, 0, '');
+    const doc = parseBVH(lines.join('\n') + '\n');
+    expect(doc.rawRows.filter((r) => r.trim() === '').length).toBe(1);
+    const out = appendPose(doc, 'hold', 3).doc;
+    expect(out.rawRows.filter((r) => r.trim() === '').length).toBe(1);
+  });
+});
+
+describe('satir onek ve son ek korunur', () => {
+  it('yeniden basilan satir sondaki boslugu korur', () => {
+    const doc = parseBVH(real);
+    expect(doc.rowEpilogue).toBe(' ');
+    expect(doc.rowPrefix).toBe('');
     setCell(doc, 0, 0, 1);
-    const out = serializeBVH(doc).split('\n');
-    const src = real.split('\n');
-    expect(out[0 === 0 ? out.findIndex((l) => /^\s+\d/.test(l)) : 0]).toBe(src[src.findIndex((l) => /^\s+\d/.test(l))].replace(/\d/g, '0').replace(/^0+/, '0') === src[src.findIndex((l) => /^\s+\d/.test(l))] ? out.find((l) => /^\s+\d/.test(l))! : '');
+    const row = serializeBVH(doc)
+      .split('\n')
+      .find((l) => l.startsWith('00000 00000 00000') && l.length > 60)!;
+    expect(row.endsWith(' ')).toBe(true);
+    expect(row).not.toMatch(/^\s/);
+  });
+
+  it('girintili dosyada girinti korunur', () => {
+    const indented = real.replace(/^(?=\d)/gm, '  ');
+    const doc = parseBVH(indented);
+    expect(doc.rowPrefix).toBe('  ');
+    setCell(doc, 0, 0, 1);
+    const lines = serializeBVH(doc).split('\n');
+    const firstMotion = lines.findIndex((l) => l.trim().startsWith('00000 00000 00000'));
+    expect(lines[firstMotion].startsWith('  ')).toBe(true);
   });
 });

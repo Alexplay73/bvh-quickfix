@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useDocStore } from './state/useDocStore';
 import { BoneTree } from './ui/BoneTree';
 import { Inspector } from './ui/Inspector';
@@ -10,13 +10,22 @@ import { appendPose } from './core/ops/appendPose';
 import { trim } from './core/ops/trim';
 import { resample } from './core/ops/resample';
 import { loopFix } from './core/ops/loopFix';
-import { limitClamp } from './core/ops/limitClamp';
+import { limitClamp, limitClampPreview } from './core/ops/limitClamp';
 import { clampAxis } from './core/ops/clampAxis';
 import { sliderDelta } from './core/ops/sliderDelta';
 import { frame1NonZero, frame1Zero, injectTPose, removeTPose } from './core/ops/frame1';
-import { writeGlobals } from './core/globals';
+import { DEFAULT_GLOBALS, parseGlobals, writeGlobals } from './core/globals';
 import { frameRate } from './core/bvhDoc';
-import { openBvhDialog, readBvh, saveDialog, loadRecents, pushRecent, startupArg } from './platform/fileIo';
+import {
+  openBvhDialog,
+  readBvh,
+  saveDialog,
+  loadRecents,
+  pushRecent,
+  startupArg,
+  onFileDrop,
+  onCloseGuard,
+} from './platform/fileIo';
 
 export default function App() {
   const st = useDocStore();
@@ -67,16 +76,19 @@ export default function App() {
     setRecents(await pushRecent(picked.path).catch(() => []));
   }, []);
 
-  const onSave = useCallback(
-    async (forceDialog = false) => {
-      const cur = useDocStore.getState();
-      const target = forceDialog || !cur.path || dirty ? await saveDialog(cur.path) : cur.path;
-      if (!target) return;
+  const onSave = useCallback(async (forceDialog = false) => {
+    const cur = useDocStore.getState();
+    // Ctrl+S overwrites the file that is already open; only an unnamed document
+    // (or an explicit "save as") asks for a path.
+    const target = forceDialog || !cur.path ? await saveDialog(cur.path) : cur.path;
+    if (!target) return;
+    try {
       await cur.save(target);
       setRecents(await pushRecent(target).catch(() => []));
-    },
-    [dirty]
-  );
+    } catch (e) {
+      useDocStore.setState({ lastReport: [`Kaydedilemedi: ${(e as Error)?.message ?? e}`] });
+    }
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -99,21 +111,46 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [onOpen, onSave]);
 
+  // Drag-drop: on Windows the webview swallows HTML5 drop events while Tauri's
+  // handler is on, so listen on the native event. The DOM handler stays as a
+  // fallback for a plain browser (vite dev without Tauri).
   useEffect(() => {
-    const onDrop = (e: DragEvent) => {
+    let unlisten: (() => void) | null = null;
+    onFileDrop((p) => void openPath(p))
+      .then((fn) => {
+        unlisten = fn;
+      })
+      .catch(() => null);
+    const onDomDrop = (e: DragEvent) => {
       e.preventDefault();
       const file = e.dataTransfer?.files?.[0] as (File & { path?: string }) | undefined;
-      const path = file?.path;
-      if (path) void openPath(path);
+      if (file?.path) void openPath(file.path);
     };
     const stop = (e: DragEvent) => e.preventDefault();
     window.addEventListener('dragover', stop);
-    window.addEventListener('drop', onDrop);
+    window.addEventListener('drop', onDomDrop);
     return () => {
+      unlisten?.();
       window.removeEventListener('dragover', stop);
-      window.removeEventListener('drop', onDrop);
+      window.removeEventListener('drop', onDomDrop);
     };
   }, [openPath]);
+
+  // Never throw away unsaved edits on close.
+  useEffect(() => {
+    void onCloseGuard(() => useDocStore.getState().dirty).catch(() => null);
+  }, []);
+
+  const selIdxForPreview = selectedNode ?? 0;
+  const limitPreview = useMemo(
+    () => (doc ? limitClampPreview(doc, [selIdxForPreview]) : undefined),
+    [doc, selIdxForPreview]
+  );
+  const globalsDirty = useMemo(() => {
+    if (!doc) return false;
+    const applied = parseGlobals(doc.globalsRaw) ?? DEFAULT_GLOBALS;
+    return JSON.stringify(applied) !== JSON.stringify(st.globals);
+  }, [doc, st.globals]);
 
   if (!doc) {
     return (
@@ -247,11 +284,16 @@ export default function App() {
             disabled={disabled}
             onDelta={(axis, delta, only) => apply((d) => sliderDelta(d, selIdx, axis, delta, only ? frame : undefined))}
             onClamp={(axis) => apply((d) => clampAxis(d, selIdx, axis))}
-            onLimit={() => apply((d) => limitClamp(d, [selIdx]))}
+            onLimit={() => {
+              const n = limitPreview?.cells ?? 0;
+              if (n > 200 && !window.confirm(`${n} hücre değişecek. Devam edilsin mi?`)) return;
+              apply((d) => limitClamp(d, [selIdx]));
+            }}
+            limitPreview={limitPreview}
           />
           <GlobalsPanel
             globals={st.globals}
-            dirty
+            dirty={globalsDirty}
             disabled={disabled}
             onChange={(g) => st.setGlobals(g)}
             onApply={() => apply((d) => writeGlobals(d, st.globals))}

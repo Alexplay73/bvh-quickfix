@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { BVHDoc } from '../core/types';
 import { buildBoneSegments, frameBounds } from './skeletonScene';
+import { computeJointWorld } from '../core/ops/centreFloor';
 
 interface Props {
   doc: BVHDoc;
@@ -72,10 +73,11 @@ export function Viewport({ doc, frame, selectedNode }: Props) {
 
       const selPts = new Float32Array(3);
       const selected = selRef.current;
-      if (selected !== null) {
-        const node = doc.nodes[selected];
-        const target = segs[node.parentIndex === null ? 0 : node.index - 1];
-        if (target) selPts.set(node.parentIndex === null ? target.a : target.b);
+      if (selected !== null && doc.nodes[selected]) {
+        // Ask for the joint's own world position: indexing into `segs` breaks
+        // as soon as one node fails to produce a segment.
+        const p = computeJointWorld(doc, frameRef.current).get(selected);
+        if (p) selPts.set(p);
       }
       selGeom.setAttribute('position', new THREE.BufferAttribute(selPts, 3));
 

@@ -35,6 +35,23 @@ export const DEFAULT_GLOBALS: Globals = {
  * Read the optional [GLOBALS] block. Syntax per llbvhloader.cpp: the block
  * precedes HIERARCHY and every key is `key = value`.
  */
+/** `priority = HIGHEST` is legal in the loader too, not just a number. */
+const PRIORITY_BY_NAME: Record<string, number> = {
+  use_motion_priority: -1,
+  low: 0,
+  medium: 1,
+  high: 2,
+  higher: 3,
+  highest: 4,
+  additive: 5,
+};
+
+export function parsePriority(val: string): number {
+  const n = parseInt(val, 10);
+  if (!Number.isNaN(n)) return n;
+  return PRIORITY_BY_NAME[val.trim().toLowerCase()] ?? 0;
+}
+
 export function parseGlobals(raw: string[]): Globals | null {
   const start = raw.findIndex((l) => l.trim() === '[GLOBALS]');
   if (start < 0) return null;
@@ -46,7 +63,7 @@ export function parseGlobals(raw: string[]): Globals | null {
     if (eq < 0) continue;
     const key = t.slice(0, eq).trim().toLowerCase();
     const val = t.slice(eq + 1).trim();
-    if (key === 'priority') g.priority = parseInt(val, 10) || 0;
+    if (key === 'priority') g.priority = parsePriority(val);
     else if (key === 'loop') {
       const parts = val.split(/\s+/);
       const inOut = parts.map(Number);

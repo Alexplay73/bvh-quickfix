@@ -51,9 +51,11 @@ describe('resample', () => {
     expect(out.doc.frameTimeText).toMatch(/^0\.0208\d+$/);
     expect(rowsOf(serializeBVH(out.doc))).toEqual(rowsOf(text));
   });
-  it('keepEvery 2 satirlari yariya indirir', () => {
+  it('keepEvery 2 satirlari yariya indirir, kapanis karesini korur', () => {
     const out = resample(doc, { keepEvery: 2 });
-    expect(out.doc.frameCount).toBe(176);
+    // 352 frames -> every other frame, plus the closing pose (0..351)
+    expect(out.doc.frameCount).toBe(177);
     expect(rowsOf(serializeBVH(out.doc))[1]).toBe(rowsOf(text)[2]);
+    expect(rowsOf(serializeBVH(out.doc)).at(-1)).toBe(rowsOf(text).at(-1));
   });
 });

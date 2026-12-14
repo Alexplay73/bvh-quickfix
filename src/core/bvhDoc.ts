@@ -272,6 +272,15 @@ export function rebuildRows(doc: BVHDoc, indices: number[]): void {
     lineFrame.push(f);
     dirty.push(li !== undefined ? doc.dirty[li] : true);
   });
+  // Blank lines inside the motion block survive an op that reshapes the block;
+  // they are re-emitted after the frames rather than dropped on the floor.
+  doc.rawRows.forEach((raw, li) => {
+    if (doc.lineFrame[li] < 0) {
+      rawRows.push(raw);
+      lineFrame.push(-1);
+      dirty.push(false);
+    }
+  });
   doc.rawRows = rawRows;
   doc.lineFrame = lineFrame;
   doc.dirty = dirty;

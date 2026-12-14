@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { BVHDoc } from '../core/types';
 import { getAxis } from '../core/channels';
 import { columnOf } from '../core/channels';
-import { getLimit, resolveLimitName } from '../core/limits';
+import { getLimit, hasLimit, resolveLimitName } from '../core/limits';
 
 interface Props {
   doc: BVHDoc;
@@ -12,21 +12,26 @@ interface Props {
   onDelta: (axis: 'X' | 'Y' | 'Z', delta: number, onlyThisFrame: boolean) => void;
   onClamp: (axis: 'X' | 'Y' | 'Z') => void;
   onLimit: () => void;
+  /** Dry-run of limitClamp for this joint, so the button can show its blast radius. */
+  limitPreview?: { cells: number; joints: string[] };
 }
 
 const AXES = ['X', 'Y', 'Z'] as const;
 
-export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, onLimit }: Props) {
+export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, onLimit, limitPreview }: Props) {
   const node = doc.nodes[nodeIndex];
   const [delta, setDelta] = useState(1);
   const [onlyFrame, setOnlyFrame] = useState(false);
-  const limit = getLimit(resolveLimitName(node.rawName));
+  const slName = resolveLimitName(node.rawName);
+  const known = hasLimit(slName);
+  const limit = getLimit(slName);
 
   return (
     <div className="panel inspector">
       <h3>{node.rawName}</h3>
       <div className="muted">
-        {resolveLimitName(node.rawName) !== node.rawName ? `SL: ${resolveLimitName(node.rawName)}` : 'SL adı bilinmiyor'}
+        {slName !== node.rawName ? `SL: ${slName}` : known ? `SL: ${slName}` : 'SL adı bilinmiyor'}
+        {!known && ' · limit tablosunda yok (±45 varsayılan)'}
       </div>
 
       {AXES.map((a) => {
@@ -34,6 +39,7 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
         const value = has ? getAxis(doc, frame, node, a, 'rotation') : 0;
         const range = limit[a === 'X' ? 'x' : a === 'Y' ? 'y' : 'z'];
         const out = value < range.min || value > range.max;
+        const absurd = Math.abs(value) > 360 || !Number.isFinite(value);
         return (
           <div className="axis" key={a}>
             <div className="axis-head">
@@ -44,6 +50,11 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
                 [{range.min}, {range.max}]
               </span>
             </div>
+            {absurd && (
+              <div className="muted small" style={{ color: 'var(--warn)' }}>
+                Bu değer 360°'yi aşıyor: dosyanın birim ölçeği farklı olabilir, kaydetmeden önce kontrol et.
+              </div>
+            )}
             <div className="axis-buttons">
               <button disabled={!has || disabled} onClick={() => onDelta(a, -delta, onlyFrame)}>
                 −
@@ -76,8 +87,15 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
         </label>
       </div>
 
-      <button className="wide" disabled={disabled} onClick={onLimit} title="Bu jointin rotasyonlarını anatomik aralığa çek">
-        Limit'e çek
+      <button
+        className="wide"
+        disabled={disabled || (limitPreview?.cells ?? 0) === 0}
+        onClick={onLimit}
+        title="Bu jointin rotasyonlarını anatomik aralığa çek"
+      >
+        {limitPreview && limitPreview.cells > 0
+          ? `Limit'e çek (${limitPreview.cells} hücre)`
+          : "Limit'e çek (aşım yok)"}
       </button>
       <p className="muted small">
         Slider tüm frame'lere aynı deltayı yazar (bvhacker davranışı). Clamp ekseni sıfırlar.

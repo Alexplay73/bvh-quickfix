@@ -1,0 +1,51 @@
+/** A BVH node as it appears in the file's HIERARCHY section. */
+export interface BVHNode {
+  /** Position in document order (root = 0). */
+  index: number;
+  /** Joint name exactly as written in the file. Never rewritten by ops. */
+  rawName: string;
+  parentIndex: number | null;
+  /** OFFSET tokens kept verbatim so a no-op save is byte-identical. */
+  offsetText: [string, string, string];
+  /** CHANNELS list in file order, e.g. ['Xrotation', 'Yrotation', 'Zrotation']. */
+  channels: string[];
+  /** Absolute index of this node's first channel in a motion row. */
+  channelBase: number;
+  /** Leading whitespace of the node's declaration line. */
+  indent: string;
+  isRoot: boolean;
+}
+
+/** Number formatting dialect recovered from the file. */
+export interface CellFormat {
+  mode: 'plain' | 'fixed';
+  /** Digits after the decimal point. */
+  decimals: number;
+  /** Zero-padded width of the value without its sign ('fixed' mode). */
+  pad: number;
+  eol: '\n' | '\r\n';
+}
+
+/** Whole-file document. Motion lives in a flat frame-major array. */
+export interface BVHDoc {
+  nodes: BVHNode[];
+  /** Raw lines preceding HIERARCHY ([GLOBALS] block, comments, blank lines). */
+  globalsRaw: string[];
+  hasGlobals: boolean;
+  frameTimeText: string;
+  frames: Float64Array;
+  frameCount: number;
+  totalChannels: number;
+  /** Declared frame count from the Frames: line, if it differs from frameCount. */
+  declaredFrames: number | null;
+  format: CellFormat;
+  /** False when the file could not be parsed cleanly: view only, no saving. */
+  editable: boolean;
+  warnings: string[];
+}
+
+/** Every op returns a new document plus human-readable lines for the UI. */
+export interface Result {
+  doc: BVHDoc;
+  report: string[];
+}

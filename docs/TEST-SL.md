@@ -1,93 +1,99 @@
-# SL'de doğrulama
+# Verifying in Second Life
 
-Araç SL'ye yüklemez; doğrulama viewer'ın kendi BVH import dialoguyla yapılır.
+The tool never uploads to SL; verification is done through the viewer's own BVH
+import dialog.
 
-## Kontrol listesi
+## Checklist
 
-1. `baba.bvh` aç → `30fps` → `+10 kare` → Globals: priority 3 → Kaydet.
-2. SL upload dialogunda dosyayı seç, **Priority** alanının 3 geldiğini doğrula
-   (dosyadaki `[GLOBALS]` bloğu dialogu ezer).
-3. Motion'ı oynat: hareket var mı, dikiş takılıyor mu, ayaklar zeminde mi.
-4. `animation.bvh` için: aç → hiçbir op uygulamadan Kaydet → dosya
-   byte-identik kalmalı (`cmp orijinal yeni`).
+1. Open `baba.bvh` → `30fps` → `+10 frames` → Globals: priority 3 → Save.
+2. Pick the file in the SL upload dialog and confirm the **Priority** field
+   reads 3 (the `[GLOBALS]` block in the file overrides the dialog).
+3. Play the motion: is there movement, does the seam hold, are the feet on the
+   floor.
+4. For `animation.bvh`: open → Save without applying any op → the file must stay
+   byte-identical (`cmp original new`).
 
-## Bilinen sınırlar
+## Known limits
 
-- `limitClamp` aralıkları Bento iskeletine göre kalibre; legacy dosyada
-  2470 hücreyi değiştirebiliyor. Uygulamadan önce ekrandaki raporu oku.
-- Kök position SL'de ±5 m'ye kırpılır; araç bunu uyarı olarak gösterir.
+- `limitClamp` ranges are calibrated for the Bento skeleton; on a legacy file it
+  can rewrite 2470 cells. Read the on-screen report before applying.
+- SL clamps the root position to ±5 m; the tool shows this as a warning.
 
-## Ölçülen sonuçlar (2026-12-14)
+## Measured results (2026-12-14)
 
-| Ölçüm | Değer |
+| Measurement | Value |
 |---|---|
-| Exe boyutu | 3.46 MB |
-| NSIS kurulum | 1.29 MB |
-| Soğuk açılış (pencere görünene kadar, 3 koşu medyanı) | **74 ms** |
-| Test sayısı | 117 (16 dosya), hepsi geçiyor |
-| `animation.bvh` tur (op yok → kaydet) | byte-identik |
+| exe size | 3.46 MB |
+| NSIS installer | 1.29 MB |
+| Cold start (until the window appears, median of 3 runs) | **74 ms** |
+| Tests | 117 (16 files), all passing |
+| `animation.bvh` round (no op → save) | byte-identical |
 
-Görsel doğrulama: T-pose örnek dosyasıyla viewport'ta insan iskeleti doğru
-çiziliyor (kollar yatay, bacaklar aşağı), alt satırda 24.0 fps görünüyor.
+Visual check: with the T-pose sample the viewport draws a human skeleton
+correctly (arms horizontal, legs down), and the bottom line shows 24.0 fps.
 
-Henüz yapılmayan: SL viewer'a gerçek upload (kullanıcı yapacak; kontrol
-listesi yukarıda).
+Not done yet: a real upload in the SL viewer (the user will do it; the checklist
+is above).
 
-## Gözden geçirme sonrası düzeltmeler (2026-12-14)
+## Fixes after the independent review (2026-12-14)
 
-Bağımsız inceleme 4 kritik hata buldu; hepsi düzeltildi ve regresyon testi eklendi:
+A separate review found 4 critical bugs; all are fixed and covered by regression
+tests:
 
-1. **Geri al yalnız kare tamponunu geri alıyordu** → satır sayısını değiştiren bir op'tan
-   sonra Ctrl+Z, `Frames:` ve satır defterini op sonrası hâlde bırakıp kayıtta `NaN`
-   hücreler yazıyordu. Artık belgenin tamamı anlık görüntüleniyor.
-2. **Ondalık sayısı ilk noktalı token'dan alınıyordu** → ilk karesi `0.0` yazılmış bir
-   dosyada dokunulan satırın *dokunulmayan* hücreleri de 1 ondalığa kırpılıyordu.
-3. **`pad` örnekteki en kısa token'dan, `parseCell` NaN'ı 0'a yutuyordu** → bozuk satır
-   "düzenlenebilir" açılıp sıfıra yazılıyordu.
-4. **`injectTPose` kök Y'sini 1. motion kolonuna yazıyordu** → kök position kanalı
-   taşımıyorsa değer bir rotasyona düşüyordu.
+1. **Undo only restored the frame buffer** → after an op that changed the row
+   count, Ctrl+Z left `Frames:` and the row bookkeeping in their post-op state
+   and the save wrote `NaN` cells. The whole document is snapshotted now.
+2. **The decimal count came from the first dotted token** → in a file whose
+   first frame was written as `0.0`, untouched cells of a rewritten row were
+   clipped to 1 decimal too.
+3. **`pad` came from the shortest token in the sample and `parseCell` swallowed
+   NaN as 0** → a malformed row opened as "editable" and was written back as
+   zeros.
+4. **`injectTPose` wrote the root Y into the first motion column** → when the
+   root carried no position channel the value landed in a rotation.
 
-Ayrıca: `OFFSET` tokenleri motion lehçesiyle çözülüyordu (karma dosyada iskelet
-çöküyordu), `centreFloor` ayak bileğini zemine indiriyordu (taban ~20 birim gömülü
-kalıyordu), `Frames:` başlığı kayıtta onarılmıyordu, sürükle-bırak Windows'ta hiç
-tetiklenmiyordu, `limitClamp` önizlemesiz 2470 hücreyi yazıyordu, kirli belge onaysız
-kapanıyordu. Hepsi düzeltildi; test sayısı 117.
+Also fixed: `OFFSET` tokens were decoded with the motion dialect (the skeleton
+collapsed in mixed files), `centreFloor` dropped the ankle to the floor (the sole
+sank ~20 units), the `Frames:` header was not repaired on save, drag-and-drop
+never fired on Windows, `limitClamp` rewrote 2470 cells without a preview, and a
+dirty document closed without asking. Test count is 117.
 
-## Kurulum (per-user)
+## Install (per user)
 
-`BVH QuickFix_0.1.0_x64-setup.exe` sessiz kuruldu (`/S`), exit 0:
+`BVH QuickFix_0.1.0_x64-setup.exe` installed silently (`/S`), exit 0:
 
 | | |
 |---|---|
-| Kurulum yeri | `%LOCALAPPDATA%\BVH QuickFix\` (per-user, yönetici gerekmez) |
-| exe | `bvh-quickfix.exe` 3.471.360 bayt |
-| Kaldırıcı | `uninstall.exe`, Denetim Masası'nda "BVH QuickFix 0.1.0 / emrah" |
-| Kısayollar | masaüstü + Başlat menüsü, ikisi de kurulu exe'yi gösteriyor |
-| Kurulu exe soğuk açılış | 269 ms (ilk çalıştırma, antivirüs taraması dahil) |
+| Install location | `%LOCALAPPDATA%\BVH QuickFix\` (per user, no admin needed) |
+| exe | `bvh-quickfix.exe`, 3,471,360 bytes |
+| Uninstaller | `uninstall.exe`, listed in Control Panel as "BVH QuickFix 0.1.0 / emrah" |
+| Shortcuts | Desktop + Start menu, both pointing at the installed exe |
+| Cold start of the installed exe | 269 ms (first run, including antivirus scan) |
 
-Hedef kısayolun `target\release`'a değil kurulu kopyaya bakması önemli: `cargo clean`
-kısayolu öldürmüyor artık.
+Pointing the shortcuts at the installed copy rather than `target\release` matters:
+`cargo clean` no longer breaks them.
 
-## Kapatma davranışı (düzeltildi)
+## Close behaviour (fixed)
 
-Şikâyet: çarpıya basınca pencere kapanmıyordu. İki ayrı hata üst üste binmişti:
+Reported: pressing the X did not close the window. Two separate bugs were stacked:
 
-1. **`onCloseRequested` pencereyi kendisi kapatıyor** (`destroy()`), ama
-   `core:window:allow-destroy` yetkisi `capabilities/default.json`'da yoktu.
-   Bu yüzden her kapatma isteği sessizce yutuluyordu — temiz dosyada bile.
-   (Tauri v2'de bir close listener'ı varsa pencere artık kendi kendine kapanmaz;
-   kapatma işini JS yapar.)
-2. Onay için `window.confirm` kullanılmıştı; WebView2 bunu Tauri içinde
-   bastırdığı için hep `false` dönüyordu → `preventDefault()` → kilit.
+1. **`onCloseRequested` closes the window itself** (`destroy()`), but
+   `core:window:allow-destroy` was missing from `capabilities/default.json`.
+   Every close request was swallowed silently — even for a clean file.
+   (In Tauri v2, a window with a close listener no longer closes itself; JS is
+   responsible for closing it.)
+2. The prompt used `window.confirm`, which WebView2 suppresses inside Tauri, so
+   it always returned `false` → `preventDefault()` → stuck.
 
-Artık: onay uygulama içi modal, odak **Vazgeç**'te (Enter düzenlemeyi çöpe atmaz),
-"Kaydetmeden kapat" açıkça kırmızı. Native diyalog kaldırıldı.
+Now: the prompt is an in-app modal, focus sits on **Cancel** (Enter never
+discards an edit), and "Close without saving" is explicitly red. The native
+dialog is gone.
 
-Doğrulanan dört yol (UI Automation ile, kurulu exe üzerinde):
+Four verified paths (UI Automation, against the installed exe):
 
-| durum | sonuç |
+| State | Result |
 |---|---|
-| temiz dosya + çarpı | pencere kapanır |
-| düzenleme var + çarpı | modal çıkar, pencere açık kalır |
-| modal → Vazgeç | modal kapanır, düzenleme ve Geri al korunur |
-| modal → Kaydetmeden kapat | pencere kapanır |
+| clean file + X | window closes |
+| edits pending + X | modal appears, window stays open |
+| modal → Cancel | modal closes; the edit and Undo survive |
+| modal → Close without saving | window closes |

@@ -1,0 +1,10 @@
+# Normalise line endings to LF on every platform (the CI test suite compares
+# bytes, and a CRLF checkout on Windows broke two trailing-whitespace tests).
+* text=auto eol=lf
+
+# BVH fixtures are compared byte for byte: never convert or munge them.
+*.bvh -text
+
+# Binary assets
+*.png binary
+*.ico binary

@@ -102,5 +102,5 @@ export function writeGlobals(doc: BVHDoc, g: Globals): { doc: BVHDoc; report: st
   const keep = start < 0 ? out.globalsRaw : out.globalsRaw.slice(0, start);
   out.globalsRaw = [...keep, ...block];
   out.hasGlobals = true;
-  return { doc: out, report: [`[GLOBALS] yazıldı: priority=${g.priority}`] };
+  return { doc: out, report: [`[GLOBALS] written: priority=${g.priority}`] };
 }

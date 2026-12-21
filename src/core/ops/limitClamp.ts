@@ -73,7 +73,7 @@ export function limitClamp(doc: BVHDoc, nodeIndices?: number[]): Result {
     }
   }
 
-  if (cells === 0) return { doc, report: ['Aşım yok, değişiklik yok.'] };
+  if (cells === 0) return { doc, report: ['Nothing over the limits.'] };
   const worst = [...touchedJoints.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4)
@@ -81,6 +81,6 @@ export function limitClamp(doc: BVHDoc, nodeIndices?: number[]): Result {
     .join(', ');
   return {
     doc: out,
-    report: [`${cells} hücre sınıra çekildi. En çok: ${worst}`],
+    report: [`${cells} cells clamped to their limits. Most affected: ${worst}`],
   };
 }

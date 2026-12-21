@@ -69,9 +69,9 @@ export function GlobalsPanel({ globals, dirty, onChange, onApply, disabled }: Pr
         </label>
       </div>
       <button className="wide" disabled={disabled || !dirty} onClick={onApply}>
-        Globals'ı dosyaya yaz
+        Write globals to file
       </button>
-      <p className="muted small">easeIn/easeOut SL'de iki token ister; araç "in"/"out" ekliyor.</p>
+      <p className="muted small">SL needs two tokens for easeIn/easeOut; the tool appends "in"/"out".</p>
     </div>
   );
 }

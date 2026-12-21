@@ -22,9 +22,9 @@ export function resample(doc: BVHDoc, opts: { keepEvery?: number; frameTime?: nu
     indices.forEach((src, i) => next.set(doc.frames.subarray(src * T, (src + 1) * T), i * T));
     out.frames = next;
     rebuildRows(out, indices);
-    report.push(`Her ${k}. kare tutuldu: ${doc.frameCount} → ${out.frameCount} kare.`);
+    report.push(`Kept every ${k}${k === 2 ? 'nd' : k === 3 ? 'rd' : 'th'} frame: ${doc.frameCount} → ${out.frameCount} frames.`);
     if (opts.frameTime === undefined) {
-      report.push('Frame Time değişmedi: klip aynı sürede daha az kareyle oynar (hızlanır).');
+      report.push('Frame Time unchanged: the clip plays in the same duration with fewer frames (it gets faster).');
     }
   }
 
@@ -33,6 +33,6 @@ export function resample(doc: BVHDoc, opts: { keepEvery?: number; frameTime?: nu
     report.push(`Frame Time ${opts.frameTime} (${(1 / opts.frameTime).toFixed(2)} fps).`);
   }
 
-  if (report.length === 0) report.push('Değişiklik yok.');
+  if (report.length === 0) report.push('Nothing to change.');
   return { doc: out, report };
 }

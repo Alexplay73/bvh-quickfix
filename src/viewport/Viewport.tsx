@@ -27,7 +27,7 @@ export function Viewport({ doc, frame, selectedNode }: Props) {
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true });
     } catch {
-      setError('WebGL yok: iskelet çizilemiyor. Ağaç ve paneller çalışmaya devam ediyor.');
+      setError('No WebGL: the skeleton cannot be drawn. The tree and panels keep working.');
       return;
     }
     renderer.setPixelRatio(window.devicePixelRatio);

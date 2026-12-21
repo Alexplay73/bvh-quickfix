@@ -1,90 +1,85 @@
 # BVH QuickFix
 
-Eski Second Life animasyon BVH dosyaları için hızlı düzeltme aracı. bvhacker'ın
-yerini alır: tek ikili, çift tıkla açılır, dosyayı **olduğu gibi** korur.
-Windows ve Linux'ta çalışır (Tauri 2 + Rust + React).
+A small desktop tool that repairs legacy Second Life BVH animations in place —
+a modern replacement for bvhacker. One binary, double-click to run, and the file
+is preserved **exactly** as it was. Runs on Windows and Linux (Tauri 2 + Rust +
+React).
 
-## Kurulum
+## Install
 
-Paketler [Releases](../../releases) sayfasında:
+Packages are on the [Releases](../../releases) page:
 
-| Platform | Dosya |
+| Platform | File |
 | --- | --- |
-| Windows 10/11 (x64) | `BVH QuickFix_<sürüm>_x64-setup.exe` — NSIS, kullanıcı başına kurulum |
-| Debian / Ubuntu (x64) | `bvh-quickfix_<sürüm>_amd64.deb` |
-| Fedora / RHEL (x64) | `bvh-quickfix-<sürüm>-1.x86_64.rpm` |
-| Diğer Linux (x64) | `bvh-quickfix_<sürüm>_amd64.AppImage` — `chmod +x` sonra çalıştır |
+| Windows 10/11 (x64) | `BVH QuickFix_<version>_x64-setup.exe` — NSIS, per-user install, no admin |
+| Debian / Ubuntu (x64) | `bvh-quickfix_<version>_amd64.deb` |
+| Fedora / RHEL (x64) | `bvh-quickfix-<version>-1.x86_64.rpm` |
+| Other Linux (x64) | `bvh-quickfix_<version>_amd64.AppImage` — `chmod +x` and run |
 
-Linux'ta WebKitGTK 4.1 gerekir (Ubuntu 22.04+, Debian 12+ ve türevlerinde
-kutudan çıkar; `.deb` ve `.rpm` bunu bağımlılık olarak çeker).
+Linux needs WebKitGTK 4.1 (present by default on Ubuntu 22.04+, Debian 12+ and
+derivatives; `.deb` and `.rpm` pull it in as a dependency).
 
-## Ne yapar
+## What it does
 
-- Bir BVH açar, iskeleti gösterir, joint ağacından seçim yaptırır.
-- Slider ile seçili jointin X/Y/Z rotasyonuna **tüm frame'lere** delta basar
-  (bvhacker davranışı); "sadece bu kare" seçeneği var.
-- `Clamp X/Y/Z`: ekseni tüm frame'lerde 0 yazar.
-- `Limit'e çek`: anatomik aralığa çeker (sadece basıldığında).
-- `NoOffset`, `Centre` (ayaklar zemine), `!Zero` / `!Zero all`, `T-Pose`,
-  `LoopFix`, `Trim`, `30fps`, `+10 kare`, `+loop`.
-- `[GLOBALS]` bloğu: priority, loop, easeIn/easeOut, hand, emote.
-- Geri al (tek adım), `.bvh.bak`, son açılanlar, sürükle-bırak.
+- Opens a BVH, draws the skeleton, lets you pick a joint from the tree.
+- Sliders write a delta to the selected joint's X/Y/Z rotation on **every frame**
+  (bvhacker behaviour), with a "this frame only" option.
+- `Clamp X/Y/Z`: writes 0 to that axis on every frame.
+- `Clamp to limits`: pulls rotations into the anatomical range (only when pressed).
+- `NoOffset`, `Centre` (feet on the floor), `!Zero` / `!Zero all`, `T-Pose`,
+  `LoopFix`, `Trim`, `30fps`, `+10 frames`, `+loop`.
+- `[GLOBALS]` block: priority, loop, easeIn/easeOut, hand, emote.
+- Single-step undo, `.bvh.bak`, recent files, drag-and-drop.
 
-## Ne yapmaz
+## What it doesn't do
 
-Bento'ya çevirmez (onun için BentoForge), keyframe/interpolasyon yazmaz,
-`.anim` üretmez, SL'ye yüklemez.
+Convert to Bento (that is BentoForge), write keyframes or interpolation, produce
+`.anim` files, or upload to SL.
 
-## Dosyayı nasıl korur
+## How it keeps your file intact
 
-`serialize(parse(x)) === x`: hierarchy, kanal sırası, sayı biçimi (sabit
-genişlik, örtük ondalık: `-673154` = −67.3154°) ve satır sonu aynen kalır.
-Op yalnız dokunduğu hücreleri, dosyanın kendi biçiminde yeniden yazar.
+`serialize(parse(x)) === x`: hierarchy, channel order, number format (fixed
+width, implicit decimal: `-673154` = −67.3154°) and line endings survive
+untouched. An op rewrites only the cells it changes, in the file's own format.
 
-## Geliştirme
+## Development
 
-Gereken: Node 20+, Rust 1.77+ (stable), Tauri 2 ön koşulları.
+Needs Node 20+, Rust 1.77+ (stable) and the Tauri 2 prerequisites.
 
 ```bash
 npm install
-npm test              # 117 test
-npm run tauri dev     # geliştirme penceresi
-npm run tauri build   # paket
+npm test              # 117 tests
+npm run tauri dev     # dev window
+npm run tauri build   # bundles
 ```
 
-- Windows çıktısı: `src-tauri/target/release/bvh-quickfix.exe`, kurulum
-  `src-tauri/target/release/bundle/nsis/BVH QuickFix_<sürüm>_x64-setup.exe`
-- Linux çıktısı (`src-tauri/tauri.linux.conf.json` ile): `.deb` + `.AppImage` +
-  `.rpm`, `src-tauri/target/release/bundle/` altında
+- Windows output: `src-tauri/target/release/bvh-quickfix.exe`, installer at
+  `src-tauri/target/release/bundle/nsis/BVH QuickFix_<version>_x64-setup.exe`
+- Linux output (via `src-tauri/tauri.linux.conf.json`): `.deb`, `.AppImage` and
+  `.rpm` under `src-tauri/target/release/bundle/`
 
-Linux derleme önkoşulları (Ubuntu 22.04):
+Linux build prerequisites (Ubuntu 22.04):
 
 ```bash
 sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
   librsvg2-dev patchelf libxdo-dev libssl-dev rpm
 ```
 
-`.github/workflows/build.yml` iki platform için de paket üretir: her push/PR'da
-artifact olarak, `v*` etiketinde aynı adda bir GitHub Release'e eklenerek.
+`.github/workflows/build.yml` builds both platforms: artifacts on every push and
+pull request, and the same files are attached to a GitHub Release when a `v*`
+tag is pushed.
 
-## Klavye
+## Keyboard
 
-`Ctrl+O` aç · `Ctrl+S` kaydet · `Ctrl+Shift+S` farklı kaydet · `Ctrl+Z` geri al ·
-`Space` oynat/duraklat
+`Ctrl+O` open · `Ctrl+S` save · `Ctrl+Shift+S` save as · `Ctrl+Z` undo ·
+`Space` play/pause
 
-## Belgeler
+## Docs
 
-- Tasarım: `docs/superpowers/specs/2026-12-14-bvh-quickfix-design.md`
-- SL'de doğrulama: `docs/TEST-SL.md`
+- Design: `docs/superpowers/specs/2026-12-14-bvh-quickfix-design.md`
+- Verifying in SL: `docs/TEST-SL.md`
 
-## Lisans
+## Licence
 
-MIT — `LICENSE`. bvhacker'ın kodu kopyalanmadı; davranışı yeniden yazıldı.
-
----
-
-**English (short):** BVH QuickFix is a small desktop tool that repairs legacy
-Second Life BVH animations in place (joint rotation offsets, axis clamp,
-T-pose/loop/trim/frame-rate ops, `[GLOBALS]` block) while keeping the file
-byte-identical for untouched cells. Windows and Linux bundles ship via GitHub
-Releases. MIT licensed.
+MIT — see `LICENSE`. bvhacker's code was not copied; its behaviour was
+reimplemented.

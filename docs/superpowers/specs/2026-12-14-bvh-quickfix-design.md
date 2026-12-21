@@ -1,74 +1,76 @@
-# BVH QuickFix — Tasarım (v1)
+# BVH QuickFix — Design (v1)
 
-Tarih: 2026-12-14 · Durum: onay bekliyor
+Date: 2026-12-14 · Status: approved
 
-## Neden
+## Why
 
-bvhacker 2020'de ölmüş bir MFC/OpenGL aracı: 22 legacy joint'e gömülü kemik
-tablosu, Windows-only, GPL, `SLify()` içinde 2006 offsetleri. Buna rağmen
-iş akışında yeri dolu, çünkü **hızlı**: BVH aç, üç buton bas, kaydet.
+bvhacker is an MFC/OpenGL tool that died in 2020: a bone table baked in for 22
+legacy joints, Windows-only, GPL, 2006 offsets inside `SLify()`. It still has a
+place in the workflow because it is **fast**: open a BVH, press three buttons,
+save.
 
-Kullanıcının kendi dosyaları üzerinde doğrulandı: **eski animasyonlar Bento'ya
-çevrilmeden de çalışıyor; Bento farkı yalnızca parmak ve yüz ifadelerinde.**
-Bu, aracın şeklini belirleyen tek en önemli gerçek: araç dosyanın iskeletini,
-kanal sırasını ve birim ölçeğini **koruyarak** yerinde düzenler, Bento modeline
-çevirip geri yazmaz. (BentoForge'un `parseBVH`'ı tam tersini yapar: her şeyi
-`m*` adlarına çevirir, `mSpine1..4` ekler, kök kanal sırasını değiştirir.)
+Verified on real legacy animations: **old animations work without being converted
+to Bento; the Bento difference shows up only in fingers and facial
+expressions.** That single fact shapes the tool: it edits in place while
+**preserving** the file's skeleton, channel order and unit scale — it does not
+convert to the Bento model and write back. (BentoForge's `parseBVH` does the
+opposite: renames everything to `m*`, inserts `mSpine1..4`, reorders the root
+channels.)
 
-İstenen: çok detaya girmeden eski animasyonlardaki hataları düzeltmek ve
-eksiklerini eklemek — priority ayarları, eksen clamp'leri, sondaki poz.
+The goal is fixing old animations without fuss: priority settings, axis clamps,
+a trailing hold pose.
 
-## Hedef
+## Target
 
-Çift tıkla açılan tek `.exe` (Tauri v2 + Rust kabuk + WebView2). Soğuk açılış
-< 1 sn. Ham BVH belgesi üzerinde çalışır: iskelet, kanal sırası, sayı biçimi
-ve birim ölçeği korunur. Bento adlarına çevirme yok — onun için BentoForge
-var. Offline; hesap, lisans, telemetri yok. Lisans: yeni kod, sahibi
-kullanıcı; bvhacker davranışı **yeniden yazılır**, kodu kopyalanmaz.
+A single double-clickable `.exe` (Tauri v2 + Rust shell + WebView2). Cold start
+< 1 s. Works on the raw BVH document: skeleton, channel order, number format and
+unit scale are preserved. No conversion to Bento names — BentoForge does that.
+Offline; no account, licence or telemetry. Licence: new code; bvhacker behaviour
+is **reimplemented**, its code is not copied.
 
-## Hedef olmayan (v1)
+## Non-goals (v1)
 
-Keyframe yazımı, A→B interpolasyon, timeline editörü, parmak/yüz UI'ı, `.anim`
-çıktısı, SL upload, Bento dönüşümü, toplu dosya çevirme, mesh/skinning,
-marketplace/kredi.
+Keyframe authoring, A→B interpolation, a timeline editor, finger/face UI, `.anim`
+output, SL upload, Bento conversion, batch conversion, mesh/skinning,
+marketplace/credits.
 
-## Anti-hedef
+## Anti-goals
 
-- Çalışan bir legacy dosyayı sessizce farklı isimlerle, farklı kanal sırasıyla
-  veya farklı birim ölçeğiyle geri yazmak.
-- Bir op'un dosyayı bozması ve geri alınamaması.
-- Açılışta tarayıcı/deploy/sunucu istemek.
+- Silently writing a working legacy file back with different names, a different
+  channel order or a different unit scale.
+- An op that corrupts the file and cannot be undone.
+- Asking for a browser/deploy/server on startup.
 
-## Yaklaşım
+## Approach
 
-**Tauri v2 kabuk + saf TypeScript motor (seçildi).** Rust `.exe`, arayüz
-React + Vite, viewport three.js. Motor React'e bağımlı değil, Vitest ile test
-edilir. BentoForge'dan **taşınan**: `mathCoords.ts`, `jointLimits.ts`, alias
-tabloları (`BVH_ALIAS_TO_SL`, `SL_TO_CLASSIC_BVH_NAME`). **Yeni yazılan**: ham
-BVH belge modeli ve op'lar.
+**Tauri v2 shell + pure TypeScript engine (chosen).** Rust `.exe`, React + Vite
+UI, three.js viewport. The engine has no React dependency and is tested with
+Vitest. **Carried over** from BentoForge: `mathCoords.ts`, `jointLimits.ts`,
+alias tables (`BVH_ALIAS_TO_SL`, `SL_TO_CLASSIC_BVH_NAME`). **Newly written**:
+the raw BVH document model and the ops.
 
-Elenenler: saf Rust + egui/wgpu (açılış 100 ms ama tüm motor sıfırdan Rust →
-4–6 kat iş); Electron (150 MB, 1+ sn açılış, hedefin tersi).
+Rejected: pure Rust + egui/wgpu (100 ms startup but the whole engine rewritten in
+Rust → 4–6× the work); Electron (150 MB, 1+ s startup, the opposite of the goal).
 
 ```
-~/bvh-quickfix (bu repo)
-  src-tauri\        Rust kabuk: pencere, fs, drag&drop, recent files
-  src\core\         SAF TS, React yok, testli
-    bvhDoc.ts       ham belge modeli: parse / serialize / clone
-    globals.ts      [GLOBALS] bloğu oku/yaz
-    channels.ts     kanal indeksleme (isim → motion kolonu)
-    bones.ts        ad çözümleme + okunabilir gruplama
-    ops\            her op: (doc, params) => { doc, report }
-  src\ui\           React: BoneTree, Viewport, Inspector, GlobalsPanel, Toolbar
-  src\state\        zustand store + tek adım undo
-  tests\            Vitest: round-trip + her op için golden
+~/bvh-quickfix (this repo)
+  src-tauri/        Rust shell: window, fs, drag&drop, recent files
+  src/core/         PURE TS, no React, tested
+    bvhDoc.ts       raw document model: parse / serialize / clone
+    globals.ts      read/write the [GLOBALS] block
+    channels.ts     channel indexing (name → motion column)
+    bones.ts        name resolution + readable grouping
+    ops/            each op: (doc, params) => { doc, report }
+  src/ui/           React: BoneTree, Viewport, Inspector, GlobalsPanel, Toolbar
+  src/state/        zustand store + single-step undo
+  tests/            Vitest: round-trip + a golden file per op
 ```
 
-### Belge modeli
+### Document model
 
 ```ts
 interface BVHNode { rawName: string; parent: number | null;
-                    offsetText: [string, string, string];   // ham token
+                    offsetText: [string, string, string];   // raw tokens
                     channels: string[]; channelBase: number; }
 interface BVHDoc   { nodes: BVHNode[]; globals: string[]; frameTimeText: string;
                      frames: Float64Array; frameCount: number; totalChannels: number;
@@ -76,21 +78,21 @@ interface BVHDoc   { nodes: BVHNode[]; globals: string[]; frameTimeText: string;
 interface CellFormat { pad: number; decimals: number; zeroPad: boolean; eol: string; }
 ```
 
-**Kabul kapısı: `serialize(parse(x)) === x`.** Kullanıcının dosyaları sıfır
-dolgulu sabit genişlikte yazıyor (`00000`, `-673154`, `Frame Time: 0041667`,
-tab girinti, LF); bu yüzden offsetler ve biçim ham metin olarak saklanır. Bir
-op hücreyi değiştirdiğinde değer dosyanın kendi biçiminde (aynı dolgu,
-ondalık, işaret) yazılır; **sadece o hücreler** değişir, kalan byte'lar aynı
-kalır — ayrı test edilir.
+**Acceptance gate: `serialize(parse(x)) === x`.** Legacy SL files write
+zero-padded fixed width (`00000`, `-673154`, `Frame Time: 0041667`, tab indent,
+LF), so offsets and format are kept as raw text. When an op changes a cell, the
+value is written in the file's own format (same padding, decimals, sign);
+**only those cells** change and every other byte stays identical — tested
+separately.
 
-Ayrıştırılamayan dosya (bozuk motion satırı, eksik token) **salt-okunur**
-açılır: uyarı görünür, düzenleme ve kaydetme kapalı.
+A file that cannot be parsed (malformed motion row, missing token) opens
+**read-only**: the warning is visible, editing and saving are off.
 
-### SL globals (`[GLOBALS]` bloğu)
+### SL globals (the `[GLOBALS]` block)
 
-Kullanıcının dosyalarında bu blok **yok**; priority/loop/ease'i upload dialogu
-soruyor. Araç bloğu yazabilsin diye sözdizimi viewer kaynağından
-(`llbvhloader.cpp`) doğrulandı — blok `HIERARCHY`'den **önce** gelir:
+Legacy files do not carry this block; priority/loop/ease come from the upload
+dialog. So the tool can write it, the syntax was checked against the viewer
+source (`llbvhloader.cpp`) — the block comes **before** `HIERARCHY`:
 
 ```
 [GLOBALS]
@@ -102,82 +104,83 @@ hand = 1
 emote = "dance"
 ```
 
-Kaynaktan çıkan tuzaklar:
+Traps found in the source:
 
-- `easeIn`/`easeOut` **iki token** ister (`sscanf " %*s = %f %127s"`); tek
-  değer yazılırsa ayrıştırıcı `E_ST_NO_XLT_EASEIN` ile dosyayı **reddeder**.
-  İkinci kelime okunup atılır ama zorunlu.
-- `loop = 1.0 1.0` (in/out noktaları) veya `loop = true/false`.
-- `priority`: viewer `LOW=0, MEDIUM=1, HIGH=2, HIGHER=3, HIGHEST=4`; üstü
-  additive. UI 0–4'ü adlarıyla sunar, additive ayrı ve etiketli.
-- Per-joint priority = global + isim tabanlı modifier (`llbvhloader.cpp:1048`);
-  BVH'den modifier verilemez — araç bunu vaat etmez.
+- `easeIn`/`easeOut` need **two tokens** (`sscanf " %*s = %f %127s"`); a single
+  value makes the parser **reject** the file with `E_ST_NO_XLT_EASEIN`. The
+  second word is read and ignored, but it is mandatory.
+- `loop = 1.0 1.0` (in/out points) or `loop = true/false`.
+- `priority`: the viewer uses `LOW=0, MEDIUM=1, HIGH=2, HIGHER=3, HIGHEST=4`;
+  higher values are additive. The UI offers 0–4 by name and keeps additive
+  separate and labelled.
+- Per-joint priority = global + name-based modifier (`llbvhloader.cpp:1048`);
+  a BVH cannot carry the modifier — the tool does not promise it.
 
-### Op'lar
+### Ops
 
-`op(doc, params) -> { doc, report }`, hepsi saf. Undo: op öncesi etkilenen
-hücre aralığı saklanır, tek adım geri.
+`op(doc, params) -> { doc, report }`, all pure. Undo: the affected cell range
+from before the op is stored; single step.
 
-| Op | Ne yapar |
+| Op | What it does |
 |---|---|
-| `clampAxis` | **bvhacker'ın Clamp X/Y/Z'si** (`ZeroOutChannel`): seçili joint'in o eksenindeki rotasyonu **tüm frame'lerde** 0 yazar. Kanal, dosyanın `CHANNELS` sırasından **isimle** bulunur — bvhacker kanal-sırası switch'i yapıyordu, isimle indeksleme her sıraya dayanır. |
-| `limitClamp` | Anatomik limit: `jointLimits` aralıkları legacy ad → SL adı alias'ıyla okunur, aşımlar aralığa çekilir. **Yalnız kullanıcı bastığında**; import/export'ta otomatik uygulanmaz. Rapor: kaç hücre, hangi joint. Slider da limiti gösterir, aşımda uyarır. |
-| `sliderDelta` | Seçili joint'in X/Y/Z'sine delta → **tüm frame'lere** aynı delta (bvhacker `MotionDataAdd` semantiği). "Sadece bu frame" onay kutusu. |
-| `appendPose` | Sona kare ekler: son pozu N kare tutar (donma) veya 1. frame pozunu kopyalar. `Frames:` güncellenir. |
-| `noOffset` | Kök position'ın ilk frame değerini 0'a çeker (çift offset = çift boy). |
-| `centreFloor` | Rest pozundan ayak bbox'ı: X/Z merkez, Y taban. |
-| `frame1Zero` | Seçili joint'in 1. frame rotasyonlarını 0'lar → SL o kemiği serbest bırakır (neck varsayılan). |
-| `frame1NonZero` | 1. frame'de tam 0 olan rotasyonları küçük bir değere iter. T-Pose'dan **önce** çalışır. |
-| `injectTPose` | 1. frame'e referans duruş yazar (yeni satır); `removeTPose` geri alır. |
-| `loopFix` | İlk/son N frame'i kanal bazında hizalar (rotasyon, sonra position). Döngülü klipte. |
-| `trim` | Aralık dışı satırları siler, `Frames:` güncellenir. |
-| `resample` | `frameTime` ölçekleme ve/veya satır seyreltme (6 fps dosyalar için). |
+| `clampAxis` | **bvhacker's Clamp X/Y/Z** (`ZeroOutChannel`): writes 0 to the selected joint's rotation on that axis **on every frame**. The channel is found by **name** from the file's `CHANNELS` order — bvhacker switched on channel order, name indexing survives any order. |
+| `limitClamp` | Anatomical limits: `jointLimits` ranges are read through the legacy-name → SL-name alias, overflows are pulled back into range. **Only when the user presses it**; never automatic on import/export. Report: how many cells, which joint. The slider also shows the limit and warns on overflow. |
+| `sliderDelta` | A delta on the selected joint's X/Y/Z → the **same delta on every frame** (bvhacker `MotionDataAdd` semantics). A "this frame only" checkbox. |
+| `appendPose` | Appends frames at the end: holds the last pose for N frames, or copies frame 1's pose. `Frames:` is updated. |
+| `noOffset` | Pulls the root position's first-frame value to 0 (double offset = double size). |
+| `centreFloor` | Foot bbox from the rest pose: X/Z centre, Y to the floor. |
+| `frame1Zero` | Zeroes the selected joint's rotation on frame 1 → SL frees that bone (neck by default). |
+| `frame1NonZero` | Nudges rotations that are exactly 0 on frame 1 to a small value. Runs **before** T-Pose. |
+| `injectTPose` | Writes a reference stance into frame 1 (a new row); `removeTPose` takes it back. |
+| `loopFix` | Aligns the first/last N frames channel by channel (rotation first, then position). For looping clips. |
+| `trim` | Deletes rows outside the range, updates `Frames:`. |
+| `resample` | `frameTime` scaling and/or row decimation (for 6 fps files). |
 
-`mirror`, `smooth` (LPFilter), `SLify/ReSizeJoints` (2006 offset yazımı), Bento
-adı yeniden yazımı **yok**.
+There is **no** `mirror`, `smooth` (LPFilter), `SLify/ReSizeJoints` (2006 offset
+writing) or Bento name rewriting.
 
-Ek uyarı (viewer kaynağı): kök position ±5 m'ye clamp'leniyor (SL-318,
-`llbvhloader.cpp:1454`). `centreFloor` ya da slider sonrası bu sınırı aşan
-hücre varsa rapor edilir.
+Extra warning (viewer source): the root position is clamped to ±5 m (SL-318,
+`llbvhloader.cpp:1454`). After `centreFloor` or a slider move, any cell over that
+limit is reported.
 
 ### UI
 
-Tek pencere, üç bölme. Solda joint ağacı (keyed olanlar işaretli, arama);
-ortada three.js viewport (`LineSegments` + `Points`, zemin ızgarası,
-oynatma/durdurma); sağda seçili joint için X/Y/Z slider + `Clamp X/Y/Z` +
-`Limit`, altında globals paneli (priority / loop / easeIn / easeOut / hand /
-emote). Üstte buton şeridi:
+One window, three panes. Left: joint tree (animated joints marked, search);
+centre: three.js viewport (`LineSegments` + `Points`, floor grid, play/pause);
+right: X/Y/Z sliders for the selected joint + `Clamp X/Y/Z` + `Limit`, below it
+the globals panel (priority / loop / easeIn / easeOut / hand / emote). A button
+strip on top:
 
 `NoOffset · Centre · !Zero · T-Pose · LoopFix · Trim · Resample · Append · Save`
 
-Ctrl+S, sürükle-bırak, son açılanlar (10). WebGL yoksa uygulama boş kalmaz:
-uyarı gösterilir, ağaç ve paneller çalışmaya devam eder (BentoForge'daki
-`fix(viewport)` dersi).
+Ctrl+S, drag-and-drop, recent files (10). Without WebGL the app does not go
+blank: a warning shows and the tree and panels keep working (the
+`fix(viewport)` lesson from BentoForge).
 
-### Birimler
+### Units
 
-`units.ts` yalnızca tespit edip **raporlar** (kök offset yüksekliğinden cm /
-inch / metre tahmini, "Centre & Floor için 1 birim = 1 cm varsayıyorum" gibi).
-Otomatik ölçekleme yok; ölçek kullanıcı seçer, dosya başına saklanır.
+`units.ts` only detects and **reports** (cm / inch / metre estimated from the
+root offset height, e.g. "assuming 1 unit = 1 cm for Centre & Floor"). No
+automatic scaling; the user picks the scale, stored per file.
 
-### Dosya güvenliği
+### File safety
 
-İlk yazımda `<ad>.bvh.bak`; varsayılan Save As; kirli belge kapatılırken onay;
-tek adım geri al; `rawName` tek gerçek kaynak (hiçbir op adları kendiliğinden
-değiştirmez, çözümlenemeyen ad "bilinmeyen joint" olarak yine düzenlenebilir).
+`<name>.bvh.bak` on the first write; Save As by default; a prompt when closing a
+dirty document; single-step undo; `rawName` is the single source of truth (no op
+renames anything on its own, and an unresolvable name stays editable as an
+"unknown joint").
 
-## Doğrulama
+## Verification
 
-1. `serialize(parse(f)) === f`: `D:\animation.bvh` (22 joint / 352 frame /
-   24 fps), `baba.bvh` (22 joint / 6 fps), bir Mixamo BVH, bir Bento parmaklı
-   BVH.
-2. Op sonrası diff testi: değişen byte'lar yalnız hedef kanal hücrelerinde.
-3. Her op için golden dosya.
-4. SL'de gerçek test: `baba.bvh` → Append + priority → upload → motion oynuyor.
-5. Release build soğuk açılış ölçümü; WebView2 bootstrapper'lı kurulum.
+1. `serialize(parse(f)) === f`: `animation.bvh` (22 joints / 352 frames /
+   24 fps), `baba.bvh` (22 joints / 6 fps), a Mixamo BVH, a Bento fingered BVH.
+2. Post-op diff test: only the target channel's cells change.
+3. A golden file per op.
+4. Real test in SL: `baba.bvh` → Append + priority → upload → the motion plays.
+5. Release-build cold start measurement; installer with the WebView2 bootstrapper.
 
-## Yapımcıya kalan
+## Left to the implementer
 
-Tauri config, tek-instance, pencere hafızası, kısayollar; `loopFix` blend frame
-sayısı ve `appendPose` varsayılan N; test fixture'larının saklanması; offline
-kurulum için WebView2 evergren/fixed sürüm stratejisi.
+Tauri config, single instance, window memory, shortcuts; `loopFix` blend frame
+count and `appendPose` default N; storing the test fixtures; WebView2 evergreen
+vs fixed-version strategy for offline install.

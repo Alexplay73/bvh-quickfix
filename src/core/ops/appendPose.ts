@@ -20,6 +20,6 @@ export function appendPose(doc: BVHDoc, mode: 'hold' | 'first', frames = 10): Re
   rebuildRows(out, [...Array.from({ length: from }, (_, i) => i), ...Array.from({ length: n }, () => src)]);
   return {
     doc: out,
-    report: [`${n} kare eklendi (${mode === 'hold' ? 'son poz dondu' : 'ilk poz kopyalandı'}), toplam ${out.frameCount}.`],
+    report: [`${n} frames appended (${mode === 'hold' ? 'last pose held' : 'first pose copied'}), ${out.frameCount} total.`],
   };
 }

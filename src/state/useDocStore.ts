@@ -45,7 +45,7 @@ export const useDocStore = create<DocState>((set, get) => ({
     try {
       get().loadDoc(parseBVH(text), path);
     } catch (e) {
-      set({ lastReport: [`Açılamadı: ${(e as Error).message}`], doc: null, path });
+      set({ lastReport: [`Could not open: ${(e as Error).message}`], doc: null, path });
     }
   },
 
@@ -66,7 +66,7 @@ export const useDocStore = create<DocState>((set, get) => ({
     const { doc, dirty } = get();
     if (!doc) return;
     if (!doc.editable) {
-      set({ lastReport: ['Dosya salt-okunur açıldı, düzenleme kapalı.'] });
+      set({ lastReport: ['File opened read-only; editing is disabled.'] });
       return;
     }
     // Snapshot the *whole* document, not just the frame buffer: ops that change
@@ -95,7 +95,7 @@ export const useDocStore = create<DocState>((set, get) => ({
       doc: cloneDoc(undoDoc),
       undoDoc: null,
       dirty: undoDirty,
-      lastReport: ['Geri alındı.'],
+      lastReport: ['Undone.'],
       frame: 0,
       selectedNode: undoDoc.nodes[Math.min(get().selectedNode ?? 0, undoDoc.nodes.length - 1)]?.index ?? null,
     });
@@ -108,10 +108,10 @@ export const useDocStore = create<DocState>((set, get) => ({
 
   save: async (path) => {
     const target = path ?? get().path;
-    if (!target) throw new Error('Kayıt yolu yok');
+    if (!target) throw new Error('No save path');
     const { writeBvh } = await import('../platform/fileIo');
     await writeBvh(target, get().text());
-    set({ path: target, dirty: false, lastReport: [`Kaydedildi: ${target}`] });
+    set({ path: target, dirty: false, lastReport: [`Saved: ${target}`] });
     return target;
   },
 

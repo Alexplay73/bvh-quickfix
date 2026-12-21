@@ -88,7 +88,7 @@ export default function App() {
       await cur.save(target);
       setRecents(await pushRecent(target).catch(() => []));
     } catch (e) {
-      useDocStore.setState({ lastReport: [`Kaydedilemedi: ${(e as Error)?.message ?? e}`] });
+      useDocStore.setState({ lastReport: [`Save failed: ${(e as Error)?.message ?? e}`] });
     }
   }, []);
 
@@ -139,7 +139,7 @@ export default function App() {
   }, [openPath]);
 
   // Never throw away unsaved edits on close: the guard asks in-app so the safe
-  // answer (Vazgeç) is the one that holds focus.
+  // answer (Cancel) is the one that holds focus.
   useEffect(() => {
     void onCloseGuard(
       () => useDocStore.getState().dirty,
@@ -163,11 +163,11 @@ export default function App() {
     return (
       <div className="empty">
         <h1>BVH QuickFix</h1>
-        <p>Bir BVH dosyası aç veya pencereye sürükle.</p>
-        <button onClick={onOpen}>Dosya aç…</button>
+        <p>Open a BVH file, or drag one onto this window.</p>
+        <button onClick={onOpen}>Open file…</button>
         {recents.length > 0 && (
           <div className="recents">
-            <div className="muted">Son açılanlar</div>
+            <div className="muted">Recent files</div>
             {recents.map((r) => (
               <button key={r} className="link" onClick={() => void openPath(r)}>
                 {r}
@@ -188,68 +188,68 @@ export default function App() {
     <div className="app">
       <header className="toolbar">
         <button onClick={onOpen} title="Ctrl+O">
-          Aç
+          Open
         </button>
         <button onClick={() => void onSave(false)} title="Ctrl+S">
-          Kaydet
+          Save
         </button>
-        <button onClick={() => void onSave(true)}>Farklı kaydet</button>
+        <button onClick={() => void onSave(true)}>Save as</button>
         <span className="sep" />
-        <button disabled={disabled} onClick={() => apply((d) => noOffset(d))} title="Kök offseti temizle">
+        <button disabled={disabled} onClick={() => apply((d) => noOffset(d))} title="Clear the root offset">
           NoOffset
         </button>
-        <button disabled={disabled} onClick={() => apply((d) => centreFloor(d))} title="Ayakları merkezle ve zemine indir">
+        <button disabled={disabled} onClick={() => apply((d) => centreFloor(d))} title="Centre and put the feet on the floor">
           Centre
         </button>
         <button
           disabled={disabled}
           onClick={() => apply((d) => frame1Zero(d, [selIdx]))}
-          title="Seçili jointin 1. frame rotasyonlarını 0 yap (SL serbest bırakır)"
+          title="Zero the selected joint's rotation on frame 1 (frees the limb in SL)"
         >
           !Zero
         </button>
         <button
           disabled={disabled}
           onClick={() => apply((d) => frame1NonZero(d))}
-          title="1. frame'de 0 olan tüm rotasyonları !Zero yap"
+          title="Zero every rotation that is still 0 on frame 1"
         >
           !Zero all
         </button>
-        <button disabled={disabled} onClick={() => apply((d) => injectTPose(d))} title="Başa T-pose referans karesi ekle">
+        <button disabled={disabled} onClick={() => apply((d) => injectTPose(d))} title="Insert a T-pose reference frame at the start">
           T-Pose
         </button>
-        <button disabled={disabled} onClick={() => apply((d) => removeTPose(d))} title="T-pose karesini kaldır">
+        <button disabled={disabled} onClick={() => apply((d) => removeTPose(d))} title="Remove the T-pose frame">
           -T-Pose
         </button>
-        <button disabled={disabled} onClick={() => apply((d) => loopFix(d))} title="Döngü dikişini hizala">
+        <button disabled={disabled} onClick={() => apply((d) => loopFix(d))} title="Align the loop seam">
           LoopFix
         </button>
         <button
           disabled={disabled}
           onClick={() => apply((d) => trim(d, trimRange[0], trimRange[1]))}
-          title="Aralık dışını sil"
+          title="Delete everything outside the range"
         >
           Trim
         </button>
         <button
           disabled={disabled}
           onClick={() => apply((d) => resample(d, { frameTime: 1 / 30 }))}
-          title="Frame Time'ı 30 fps yap"
+          title="Set Frame Time to 30 fps"
         >
           30fps
         </button>
-        <button disabled={disabled} onClick={() => apply((d) => appendPose(d, 'hold', 10))} title="Sona 10 kare donma ekle">
-          +10 kare
+        <button disabled={disabled} onClick={() => apply((d) => appendPose(d, 'hold', 10))} title="Append 10 hold frames at the end">
+          +10 frames
         </button>
-        <button disabled={disabled} onClick={() => apply((d) => appendPose(d, 'first', 10))} title="Sona ilk pozu ekle">
+        <button disabled={disabled} onClick={() => apply((d) => appendPose(d, 'first', 10))} title="Append the first pose (loop closing)">
           +loop
         </button>
         <span className="sep" />
         <button onClick={() => st.undo()} disabled={!st.undoDoc} title="Ctrl+Z">
-          Geri al
+          Undo
         </button>
         <span className="spacer" />
-        <span className={`dirty ${dirty ? 'on' : ''}`}>{dirty ? '● değişti' : 'kayıtlı'}</span>
+        <span className={`dirty ${dirty ? 'on' : ''}`}>{dirty ? '● modified' : 'saved'}</span>
       </header>
 
       <div className="body">
@@ -257,7 +257,7 @@ export default function App() {
         <div className="center">
           <Viewport doc={doc} frame={frame} selectedNode={selectedNode} />
           <div className="transport">
-            <button onClick={() => st.setPlaying(!playing)}>{playing ? 'Duraklat' : 'Oynat'}</button>
+            <button onClick={() => st.setPlaying(!playing)}>{playing ? 'Pause' : 'Play'}</button>
             <input
               type="range"
               min={0}
@@ -294,11 +294,11 @@ export default function App() {
             onLimit={async () => {
               const n = limitPreview?.cells ?? 0;
               if (n > 200) {
-                const ok = await ask(`${n} hücre değişecek. Devam edilsin mi?`, {
-                  title: "Limit'e çek",
+                const ok = await ask(`${n} cells will be changed. Continue?`, {
+                  title: "Clamp to limits",
                   kind: 'warning',
-                  okLabel: 'Uygula',
-                  cancelLabel: 'Vazgeç',
+                  okLabel: 'Apply',
+                  cancelLabel: 'Cancel',
                 });
                 if (!ok) return;
               }
@@ -317,27 +317,26 @@ export default function App() {
       </div>
 
       <footer className="status">
-        <span className="path">{st.path ?? '(kaydedilmedi)'}</span>
+        <span className="path">{st.path ?? '(unsaved)'}</span>
         <span className="spacer" />
-        {doc.warnings.length > 0 && <span className="warn">{doc.warnings.length} uyarı</span>}
+        {doc.warnings.length > 0 && <span className="warn">{doc.warnings.length} warnings</span>}
         <span className="report-line">{lastReport.join(' · ')}</span>
       </footer>
 
       {closeAsk && (
         <div className="modal-backdrop">
           <div className="modal" role="dialog" aria-modal="true">
-            <h2>Kaydedilmemiş değişiklikler var</h2>
+            <h2>Unsaved changes</h2>
             <p>
-              Kapatırsan son düzenlemeler kaybolur. Önce kaydetmek için Vazgeç'e
-              bas, sonra Ctrl+S.
+              Closing now loses your edits. Press Cancel, then Ctrl+S to save first.
             </p>
             <div className="actions">
               {/* Focus lands here on purpose: Enter must not discard an edit. */}
               <button autoFocus onClick={() => setCloseAsk(false)}>
-                Vazgeç
+                Cancel
               </button>
               <button className="danger" onClick={() => void closeWindow()}>
-                Kaydetmeden kapat
+                Close without saving
               </button>
             </div>
           </div>

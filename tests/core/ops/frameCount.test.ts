@@ -13,7 +13,7 @@ const rowsOf = (t: string) => {
 };
 
 describe('appendPose', () => {
-  it('hold modunda son pozu N kare ekler ve Frames i duzeltir', () => {
+  it('hold mode appends the last pose N times and fixes Frames', () => {
     const out = appendPose(doc, 'hold', 10);
     expect(out.doc.frameCount).toBe(362);
     const t = serializeBVH(out.doc);
@@ -22,11 +22,11 @@ describe('appendPose', () => {
     expect(rows.at(-1)).toBe(rows.at(-2));
     expect(rows.at(-1)).toBe(rows.at(-11));
   });
-  it('first modunda ilk pozu ekler', () => {
+  it('first mode appends the first pose', () => {
     const rows = rowsOf(serializeBVH(appendPose(doc, 'first', 5).doc));
     expect(rows.at(-1)).toBe(rows[0]);
   });
-  it('mevcut satirlarin byte ini korur', () => {
+  it('keeps the existing rows byte for byte', () => {
     const rows = rowsOf(serializeBVH(appendPose(doc, 'hold', 3).doc));
     const orig = rowsOf(text);
     expect(rows.slice(0, orig.length)).toEqual(orig);
@@ -34,7 +34,7 @@ describe('appendPose', () => {
 });
 
 describe('trim', () => {
-  it('aralik disini siler ve Frames i gunceller', () => {
+  it('deletes everything outside the range and updates Frames', () => {
     const out = trim(doc, 10, 109);
     expect(out.doc.frameCount).toBe(100);
     const t = serializeBVH(out.doc);
@@ -44,14 +44,14 @@ describe('trim', () => {
 });
 
 describe('resample', () => {
-  it('frameTime olcekler, satirlari degistirmez', () => {
+  it('scales frameTime without touching the rows', () => {
     const out = resample(doc, { frameTime: 0.041667 / 2 });
     expect(out.doc.frameCount).toBe(352);
     expect(parseFrameTime(out.doc.frameTimeText)).toBeCloseTo(0.0208335, 5);
     expect(out.doc.frameTimeText).toMatch(/^0\.0208\d+$/);
     expect(rowsOf(serializeBVH(out.doc))).toEqual(rowsOf(text));
   });
-  it('keepEvery 2 satirlari yariya indirir, kapanis karesini korur', () => {
+  it('keepEvery 2 halves the rows and keeps the closing frame', () => {
     const out = resample(doc, { keepEvery: 2 });
     // 352 frames -> every other frame, plus the closing pose (0..351)
     expect(out.doc.frameCount).toBe(177);

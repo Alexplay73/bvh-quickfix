@@ -7,8 +7,8 @@ import { columnOf } from '../core/channels';
 export function describeFormat(doc: BVHDoc): string {
   const f = doc.format;
   return f.mode === 'fixed'
-    ? `örtük ondalık, ${f.decimals} hane, en az ${f.pad} karakter`
-    : `ondalıklı, ${f.decimals} hane`;
+    ? `implicit decimal, ${f.decimals} places, min ${f.pad} chars`
+    : `explicit decimal, ${f.decimals} places`;
 }
 
 interface Props {
@@ -52,7 +52,7 @@ export function BoneTree({ doc, selected, onSelect }: Props) {
     <div className="panel">
       <input
         className="search"
-        placeholder="Joint ara…"
+        placeholder="Search joints…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -71,11 +71,11 @@ export function BoneTree({ doc, selected, onSelect }: Props) {
         ))}
       </div>
       <div className="tree-legend">
-        {doc.nodes.length} joint · {doc.totalChannels} kanal · {doc.frameCount} kare ·{' '}
+        {doc.nodes.length} joints · {doc.totalChannels} channels · {doc.frameCount} frames ·{' '}
         {frameRate(doc).toFixed(1)} fps
         <br />
-        Sayı biçimi: {describeFormat(doc)}
-        {!doc.editable && <span className="bad"> · salt-okunur</span>}
+        Number format: {describeFormat(doc)}
+        {!doc.editable && <span className="bad"> · read-only</span>}
       </div>
     </div>
   );

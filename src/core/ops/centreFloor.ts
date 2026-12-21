@@ -91,12 +91,12 @@ export function centreFloor(doc: BVHDoc): Result {
   const root = doc.nodes.find((n) => n.isRoot) ?? doc.nodes[0];
   const cols = (['X', 'Y', 'Z'] as const).map((a) => columnOf(root, a, 'position'));
   if (cols.every((c) => c === null)) {
-    return { doc, report: ['Kök jointte position kanalı yok.'] };
+    return { doc, report: ['The root joint has no position channels.'] };
   }
   const b = computeStandingBounds(doc, 0);
   const delta = [-b.cx, -b.minY, -b.cz];
   if (delta.every((v) => Math.abs(v) < 0.01)) {
-    return { doc, report: ['Zaten merkezde ve zeminde, değişiklik yok.'] };
+    return { doc, report: ['Already centred and on the floor — nothing to change.'] };
   }
   const out = cloneDoc(doc);
   for (let f = 0; f < out.frameCount; f++) {
@@ -105,13 +105,13 @@ export function centreFloor(doc: BVHDoc): Result {
     });
   }
   const report = [
-    `Merkez ve zemin: X ${delta[0].toFixed(2)}, Y ${delta[1].toFixed(2)}, Z ${delta[2].toFixed(2)} kaydırıldı.`,
+    `Centre and floor: shifted X ${delta[0].toFixed(2)}, Y ${delta[1].toFixed(2)}, Z ${delta[2].toFixed(2)}.`,
   ];
   const pelvisCol = columnOf(root, 'Y', 'position');
   if (pelvisCol !== null) {
     let maxAbs = 0;
     for (let f = 0; f < out.frameCount; f++) maxAbs = Math.max(maxAbs, Math.abs(getCell(out, f, pelvisCol)));
-    if (maxAbs > 196.85) report.push('UYARI: kök Y 5 m (196.85 inç) sınırını aşıyor; SL bu değeri kırpar.');
+    if (maxAbs > 196.85) report.push('WARNING: root Y exceeds the 5 m (196.85 in) limit; SL clamps this value.');
   }
   return { doc: out, report };
 }

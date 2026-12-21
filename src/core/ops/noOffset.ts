@@ -11,11 +11,11 @@ export function noOffset(doc: BVHDoc): Result {
   const root = doc.nodes.find((n) => n.isRoot) ?? doc.nodes[0];
   const cols = (['X', 'Y', 'Z'] as const).map((a) => columnOf(root, a, 'position'));
   if (cols.every((c) => c === null)) {
-    return { doc, report: ['Kök jointte position kanalı yok.'] };
+    return { doc, report: ['The root joint has no position channels.'] };
   }
   const base = cols.map((c) => (c === null ? 0 : getCell(doc, 0, c)));
   if (base.every((v) => v === 0)) {
-    return { doc, report: ['Kök offset zaten sıfır, değişiklik yok.'] };
+    return { doc, report: ['Root offset is already zero — nothing to change.'] };
   }
   const out = cloneDoc(doc);
   for (let f = 0; f < out.frameCount; f++) {
@@ -25,6 +25,6 @@ export function noOffset(doc: BVHDoc): Result {
   }
   return {
     doc: out,
-    report: [`Kök offset temizlendi (${base.map((v) => v.toFixed(3)).join(', ')}).`],
+    report: [`Root offset cleared (${base.map((v) => v.toFixed(3)).join(', ')}).`],
   };
 }

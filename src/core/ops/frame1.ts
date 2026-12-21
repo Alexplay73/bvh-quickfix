@@ -33,13 +33,13 @@ export function frame1Zero(doc: BVHDoc, nodeIndices: number[]): Result {
     }
     if (any) done.push(node.rawName);
   }
-  return { doc: out, report: done.length ? [`1. frame'de sıfırlandı: ${done.join(', ')}`] : ['Seçim yok.'] };
+  return { doc: out, report: done.length ? [`Zeroed on frame 1: ${done.join(', ')}`] : ['Nothing selected.'] };
 }
 
 /** Raise every frame-1 zero off zero so SL keys it instead of freeing it. */
 export function frame1NonZero(doc: BVHDoc, nudgeDeg = 0.1): Result {
   const free = findFreeJoints(doc);
-  if (free.length === 0) return { doc, report: ['Serbest joint yok, değişiklik yok.'] };
+  if (free.length === 0) return { doc, report: ['No free joints — nothing to change.'] };
   const out = cloneDoc(doc);
   for (const node of doc.nodes) {
     for (const a of AXES) {
@@ -50,7 +50,7 @@ export function frame1NonZero(doc: BVHDoc, nudgeDeg = 0.1): Result {
   }
   return {
     doc: out,
-    report: [`${free.length} joint sıfırdan çıkarıldı (her eksene +${nudgeDeg}°): ${free.join(', ')}`],
+    report: [`${free.length} joints moved off zero (+${nudgeDeg}° per axis): ${free.join(', ')}`],
   };
 }
 
@@ -81,8 +81,8 @@ export function injectTPose(doc: BVHDoc): Result {
   });
   out.frames = next;
   rebuildRows(out, [-1, ...Array.from({ length: doc.frameCount }, (_, i) => i)]);
-  const report = ['Başa T-pose referans karesi eklendi.'];
-  if (cols.every((c) => c === null)) report.push('Kök jointte position kanalı yok: kare tümüyle sıfır yazıldı.');
+  const report = ['T-pose reference frame inserted at the start.'];
+  if (cols.every((c) => c === null)) report.push('The root joint has no position channels: the frame was written as all zeros.');
   return { doc: out, report };
 }
 
@@ -97,9 +97,9 @@ export function removeTPose(doc: BVHDoc): Result {
     return k < 0 ? 0 : rest[k];
   };
   const isTPose = first.every((v, i) => Math.abs(v - expected(i)) < 1e-6);
-  if (!isTPose || doc.frameCount < 2) return { doc, report: ['T-pose yok, değişiklik yok.'] };
+  if (!isTPose || doc.frameCount < 2) return { doc, report: ['No T-pose frame — nothing to change.'] };
   const out = cloneDoc(doc);
   out.frames = new Float64Array(doc.frames.subarray(T));
   rebuildRows(out, Array.from({ length: doc.frameCount - 1 }, (_, i) => i + 1));
-  return { doc: out, report: ['T-pose karesi kaldırıldı.'] };
+  return { doc: out, report: ['T-pose frame removed.'] };
 }

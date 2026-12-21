@@ -11,20 +11,20 @@ describe('useDocStore', () => {
     useDocStore.getState().load(text, 'C:/tmp/test.bvh');
   });
 
-  it('load belgeyi ve yolu kurar', () => {
+  it('load sets the document and the path', () => {
     expect(useDocStore.getState().path).toBe('C:/tmp/test.bvh');
     expect(useDocStore.getState().dirty).toBe(false);
     expect(useDocStore.getState().doc!.frameCount).toBe(352);
   });
 
-  it('apply sonucu belgeye yazar ve raporu saklar', () => {
+  it('apply writes the result to the document and keeps the report', () => {
     const st = useDocStore.getState();
     st.apply((d) => clampAxis(d, 0, 'X'));
     expect(useDocStore.getState().lastReport.join(' ')).toMatch(/hip/);
     expect(useDocStore.getState().dirty).toBe(true);
   });
 
-  it('undo tek adimda geri alir, byte-identik doner', () => {
+  it('undo reverts one step and returns byte-identical text', () => {
     const st = useDocStore.getState();
     st.apply((d) => clampAxis(d, 0, 'X'));
     useDocStore.getState().undo();
@@ -32,19 +32,19 @@ describe('useDocStore', () => {
     expect(useDocStore.getState().dirty).toBe(false);
   });
 
-  it('undo yigini bossa hicbir sey yapmaz', () => {
+  it('undo does nothing when the stack is empty', () => {
     useDocStore.getState().undo();
     expect(serializeBVH(useDocStore.getState().doc!)).toBe(text);
   });
 
-  it('salt-okunur belgede apply reddedilir', () => {
+  it('apply is refused on a read-only document', () => {
     const broken = parseBVH(text.replace('\n00000 00000 00000 -673154', '\n1 2 3'));
     useDocStore.getState().loadDoc(broken, 'C:/tmp/broken.bvh');
     useDocStore.getState().apply((d) => clampAxis(d, 0, 'X'));
-    expect(useDocStore.getState().lastReport.join(' ')).toMatch(/salt-okunur/i);
+    expect(useDocStore.getState().lastReport.join(' ')).toMatch(/read-only/i);
   });
 
-  it('satir sayisini degistiren op de tam geri alinir', async () => {
+  it('an op that changes the row count is fully undone too', async () => {
     const { appendPose } = await import('../../src/core/ops/appendPose');
     const { trim } = await import('../../src/core/ops/trim');
     const { injectTPose } = await import('../../src/core/ops/frame1');
@@ -66,7 +66,7 @@ describe('useDocStore', () => {
     }
   });
 
-  it('kaydedilen metin NaN token icermez', async () => {
+  it('the saved text contains no NaN token', async () => {
     const { appendPose } = await import('../../src/core/ops/appendPose');
     useDocStore.getState().apply((d) => clampAxis(d, 0, 'X'));
     useDocStore.getState().apply((d) => appendPose(d, 'hold', 10));
@@ -75,7 +75,7 @@ describe('useDocStore', () => {
     expect(out).not.toMatch(/NaN/i);
   });
 
-  it('ikinci apply tek adimlik gecmisi korur (yalniz son op geri alinir)', () => {
+  it('a second apply keeps a one-step history (only the last op is undone)', () => {
     const st = useDocStore.getState();
     st.apply((d) => clampAxis(d, 0, 'X'));
     const afterFirst = serializeBVH(useDocStore.getState().doc!);

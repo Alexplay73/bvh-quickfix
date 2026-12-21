@@ -114,7 +114,7 @@ export function parseBVH(text: string): BVHDoc {
     lineFrame.push(frameCount);
     if (toks.length !== totalChannels || toks.some((t) => Number.isNaN(parseCell(t, format)))) {
       bad = true;
-      warnings.push(`Satır ${dataStart + i + 1}: ${toks.length} token (beklenen ${totalChannels})`);
+      warnings.push(`Line ${dataStart + i + 1}: ${toks.length} tokens (expected ${totalChannels})`);
     }
     for (let c = 0; c < totalChannels; c++) {
       const v = toks[c] === undefined ? NaN : parseCell(toks[c], format);
@@ -124,9 +124,9 @@ export function parseBVH(text: string): BVHDoc {
     frameCount++;
   });
 
-  if (bad) warnings.push('Dosya bozuk: salt-okunur açıldı.');
+  if (bad) warnings.push('File is malformed: opened read-only.');
   if (declaredFrames !== null && declaredFrames !== frameCount) {
-    warnings.push(`Frames: ${declaredFrames} ilan edilmiş ama ${frameCount} satır var.`);
+    warnings.push(`Frames: header says ${declaredFrames} but there are ${frameCount} rows.`);
   }
 
   return {

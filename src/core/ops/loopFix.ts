@@ -9,7 +9,7 @@ import { cloneDoc, getCell, setCell } from '../bvhDoc';
 export function loopFix(doc: BVHDoc, opts: { blendFrames?: number } = {}): Result {
   const blend = Math.max(2, Math.floor(opts.blendFrames ?? 6));
   if (doc.frameCount < blend + 1) {
-    return { doc, report: ['Klip döngü düzeltmesi için çok kısa.'] };
+    return { doc, report: ['Clip is too short for a loop fix.'] };
   }
   const out = cloneDoc(doc);
   const T = doc.totalChannels;
@@ -34,8 +34,8 @@ export function loopFix(doc: BVHDoc, opts: { blendFrames?: number } = {}): Resul
     doc: out,
     report: [
       touched === 0
-        ? 'Dikiş zaten düzgün, değişiklik yok.'
-        : `${touched} kanalda dikiş hizalandı (rotasyon önce, position sonra), ${blend} frame blend.`,
+        ? 'The seam is already clean — nothing to change.'
+        : `Seam aligned on ${touched} channels (rotation first, then position), ${blend} blend frames.`,
     ],
   };
 }

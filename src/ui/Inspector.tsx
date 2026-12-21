@@ -30,8 +30,8 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
     <div className="panel inspector">
       <h3>{node.rawName}</h3>
       <div className="muted">
-        {slName !== node.rawName ? `SL: ${slName}` : known ? `SL: ${slName}` : 'SL adı bilinmiyor'}
-        {!known && ' · limit tablosunda yok (±45 varsayılan)'}
+        {slName !== node.rawName ? `SL: ${slName}` : known ? `SL: ${slName}` : 'unknown SL name'}
+        {!known && ' · not in the limit table (±45 default)'}
       </div>
 
       {AXES.map((a) => {
@@ -52,7 +52,7 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
             </div>
             {absurd && (
               <div className="muted small" style={{ color: 'var(--warn)' }}>
-                Bu değer 360°'yi aşıyor: dosyanın birim ölçeği farklı olabilir, kaydetmeden önce kontrol et.
+                This value exceeds 360°: the file's unit scale may be different — check before saving.
               </div>
             )}
             <div className="axis-buttons">
@@ -62,7 +62,7 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
               <button disabled={!has || disabled} onClick={() => onDelta(a, delta, onlyFrame)}>
                 +
               </button>
-              <button disabled={!has || disabled} onClick={() => onClamp(a)} title="Bu ekseni tüm frame'lerde 0 yap">
+              <button disabled={!has || disabled} onClick={() => onClamp(a)} title="Zero this axis on every frame">
                 Clamp {a}
               </button>
             </div>
@@ -72,7 +72,7 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
 
       <div className="row">
         <label>
-          Adım
+          Step
           <input
             type="number"
             min={0.1}
@@ -83,7 +83,7 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
         </label>
         <label className="check">
           <input type="checkbox" checked={onlyFrame} onChange={(e) => setOnlyFrame(e.target.checked)} />
-          sadece bu kare
+          this frame only
         </label>
       </div>
 
@@ -91,14 +91,14 @@ export function Inspector({ doc, nodeIndex, frame, disabled, onDelta, onClamp, o
         className="wide"
         disabled={disabled || (limitPreview?.cells ?? 0) === 0}
         onClick={onLimit}
-        title="Bu jointin rotasyonlarını anatomik aralığa çek"
+        title="Clamp this joint's rotations to the anatomical range"
       >
         {limitPreview && limitPreview.cells > 0
-          ? `Limit'e çek (${limitPreview.cells} hücre)`
-          : "Limit'e çek (aşım yok)"}
+          ? `Clamp to limits (${limitPreview.cells} cells)`
+          : 'Clamp to limits (no overflow)'}
       </button>
       <p className="muted small">
-        Slider tüm frame'lere aynı deltayı yazar (bvhacker davranışı). Clamp ekseni sıfırlar.
+        The slider writes the same delta to every frame (bvhacker behaviour). Clamp zeroes the axis.
       </p>
     </div>
   );

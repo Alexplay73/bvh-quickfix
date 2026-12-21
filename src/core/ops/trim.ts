@@ -12,5 +12,5 @@ export function trim(doc: BVHDoc, fromFrame: number, toFrame: number): Result {
   indices.forEach((src, i) => next.set(doc.frames.subarray(src * T, (src + 1) * T), i * T));
   out.frames = next;
   rebuildRows(out, indices);
-  return { doc: out, report: [`${from}–${to} aralığı tutuldu, ${out.frameCount} kare kaldı.`] };
+  return { doc: out, report: [`Kept frames ${from}–${to}, ${out.frameCount} frames left.`] };
 }

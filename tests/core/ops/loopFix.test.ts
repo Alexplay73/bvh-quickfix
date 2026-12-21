@@ -15,19 +15,19 @@ function brokenSeam() {
 }
 
 describe('loopFix', () => {
-  it('bozuk dikisi ilk frame e hizalar', () => {
+  it('aligns a broken seam to frame 1', () => {
     const out = loopFix(brokenSeam());
     for (let c = 0; c < T; c++) {
       expect(Math.abs(getCell(out.doc, out.doc.frameCount - 1, c) - getCell(out.doc, 0, c))).toBeLessThan(0.5);
     }
   });
-  it('ortadaki frame lere dokunmaz', () => {
+  it('leaves the middle frames alone', () => {
     const doc = brokenSeam();
     const out = loopFix(doc, { blendFrames: 6 });
     const mid = 175;
     for (let c = 0; c < T; c++) expect(getCell(out.doc, mid, c)).toBeCloseTo(getCell(doc, mid, c), 6);
   });
-  it('blend araliginda kademeli gecer', () => {
+  it('eases through the blend range', () => {
     const doc = brokenSeam();
     const out = loopFix(doc, { blendFrames: 6 });
     const c = 3;
@@ -36,16 +36,16 @@ describe('loopFix', () => {
     expect(Math.abs(near)).toBeGreaterThan(0);
     expect(Math.abs(near)).toBeLessThan(Math.abs(d));
   });
-  it('rotasyonlari position dan once hizalar', () => {
-    expect(loopFix(brokenSeam()).report.join(' ')).toMatch(/rotasyon önce/i);
+  it('aligns rotations before position', () => {
+    expect(loopFix(brokenSeam()).report.join(' ')).toMatch(/rotation first/i);
   });
-  it('dikis zaten duzgunse degisiklik yok der', () => {
+  it('reports nothing to change when the seam is already clean', () => {
     const sealed = cloneDoc(clean);
     const last = sealed.frameCount - 1;
     for (let c = 0; c < T; c++) setCell(sealed, last, c, getCell(sealed, 0, c));
-    expect(loopFix(sealed).report.join(' ')).toMatch(/değişiklik yok/i);
+    expect(loopFix(sealed).report.join(' ')).toMatch(/nothing to change/i);
   });
-  it('gercek dosyada dikis bozuk: 6 kanal', () => {
-    expect(loopFix(clean).report.join(' ')).toMatch(/6 kanal/);
+  it('the real file has a broken seam: 6 channels', () => {
+    expect(loopFix(clean).report.join(' ')).toMatch(/6 channels/);
   });
 });

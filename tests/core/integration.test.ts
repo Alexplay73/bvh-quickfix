@@ -13,12 +13,12 @@ import { DEFAULT_GLOBALS } from '../../src/core/globals';
 
 const raw = readFileSync('tests/fixtures/legacy-fixedpad.bvh', 'utf8');
 
-describe('quickfix zinciri uctan uca', () => {
-  it('op yoksa dosya degismez', () => {
+describe('quickfix chain end to end', () => {
+  it('with no op the file does not change', () => {
     expect(serializeBVH(parseBVH(raw))).toBe(raw);
   });
 
-  it('tipik zincir gecerli bir dosya uretir ve yeniden okunabilir', () => {
+  it('a typical chain produces a valid file that parses again', () => {
     let doc = parseBVH(raw);
     doc = noOffset(doc).doc;
     doc = centreFloor(doc).doc;
@@ -43,7 +43,7 @@ describe('quickfix zinciri uctan uca', () => {
     expect(serializeBVH(again)).toBe(text);
   });
 
-  it('resample 30 fps Frame Time yazar, satirlari korur', () => {
+  it('resample writes a 30 fps Frame Time and keeps the rows', () => {
     const doc = resample(parseBVH(raw), { frameTime: 1 / 30 }).doc;
     const text = serializeBVH(doc);
     expect(text).toMatch(/^Frame Time: 0\.033333$/m);
@@ -51,7 +51,7 @@ describe('quickfix zinciri uctan uca', () => {
     expect(rows(text)).toEqual(rows(raw));
   });
 
-  it('T-pose + loop zinciri donguyu kapatir', () => {
+  it('T-pose + loop chain closes the loop', () => {
     let doc = injectTPose(parseBVH(raw)).doc;
     doc = loopFix(doc).doc;
     const last = doc.frameCount - 1;

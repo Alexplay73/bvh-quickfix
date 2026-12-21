@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Quick fixes for legacy Second Life BVH animations"
 edition = "2021"
 rust-version = "1.77"
+license = "MIT"
+repository = "https://github.com/Alexplay73/bvh-quickfix"
 
 [lib]
 name = "bvh_quickfix_lib"

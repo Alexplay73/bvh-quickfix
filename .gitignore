@@ -4,6 +4,10 @@ src-tauri/target/
 .superpowers/
 *.bak
 src-tauri/gen/
-src-tauri/Cargo.lock
-package-lock.json
 tsconfig.tsbuildinfo
+
+# Lockfiles ARE committed: this is an app, not a library — reproducible builds.
+# (package-lock.json drives `npm ci` in CI; Cargo.lock pins the Rust crates.)
+
+# internal agent execution plan (not published)
+docs/superpowers/plans/

@@ -51,7 +51,7 @@ Elenenler: saf Rust + egui/wgpu (açılış 100 ms ama tüm motor sıfırdan Rus
 4–6 kat iş); Electron (150 MB, 1+ sn açılış, hedefin tersi).
 
 ```
-D:\AI\bvh-quickfix\
+~/bvh-quickfix (bu repo)
   src-tauri\        Rust kabuk: pencere, fs, drag&drop, recent files
   src\core\         SAF TS, React yok, testli
     bvhDoc.ts       ham belge modeli: parse / serialize / clone

@@ -1,7 +1,22 @@
 # BVH QuickFix
 
 Eski Second Life animasyon BVH dosyaları için hızlı düzeltme aracı. bvhacker'ın
-yerini alır: tek `.exe`, çift tıkla açılır, dosyayı **olduğu gibi** korur.
+yerini alır: tek ikili, çift tıkla açılır, dosyayı **olduğu gibi** korur.
+Windows ve Linux'ta çalışır (Tauri 2 + Rust + React).
+
+## Kurulum
+
+Paketler [Releases](../../releases) sayfasında:
+
+| Platform | Dosya |
+| --- | --- |
+| Windows 10/11 (x64) | `BVH QuickFix_<sürüm>_x64-setup.exe` — NSIS, kullanıcı başına kurulum |
+| Debian / Ubuntu (x64) | `bvh-quickfix_<sürüm>_amd64.deb` |
+| Fedora / RHEL (x64) | `bvh-quickfix-<sürüm>-1.x86_64.rpm` |
+| Diğer Linux (x64) | `bvh-quickfix_<sürüm>_amd64.AppImage` — `chmod +x` sonra çalıştır |
+
+Linux'ta WebKitGTK 4.1 gerekir (Ubuntu 22.04+, Debian 12+ ve türevlerinde
+kutudan çıkar; `.deb` ve `.rpm` bunu bağımlılık olarak çeker).
 
 ## Ne yapar
 
@@ -28,14 +43,29 @@ Op yalnız dokunduğu hücreleri, dosyanın kendi biçiminde yeniden yazar.
 
 ## Geliştirme
 
+Gereken: Node 20+, Rust 1.77+ (stable), Tauri 2 ön koşulları.
+
 ```bash
 npm install
 npm test              # 117 test
 npm run tauri dev     # geliştirme penceresi
-npm run tauri build   # NSIS kurulum + exe
+npm run tauri build   # paket
 ```
 
-Çıktı: `src-tauri/target/release/bvh-quickfix.exe`
+- Windows çıktısı: `src-tauri/target/release/bvh-quickfix.exe`, kurulum
+  `src-tauri/target/release/bundle/nsis/BVH QuickFix_<sürüm>_x64-setup.exe`
+- Linux çıktısı (`src-tauri/tauri.linux.conf.json` ile): `.deb` + `.AppImage` +
+  `.rpm`, `src-tauri/target/release/bundle/` altında
+
+Linux derleme önkoşulları (Ubuntu 22.04):
+
+```bash
+sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+  librsvg2-dev patchelf libxdo-dev libssl-dev rpm
+```
+
+`.github/workflows/build.yml` iki platform için de paket üretir: her push/PR'da
+artifact olarak, `v*` etiketinde aynı adda bir GitHub Release'e eklenerek.
 
 ## Klavye
 
@@ -45,4 +75,16 @@ npm run tauri build   # NSIS kurulum + exe
 ## Belgeler
 
 - Tasarım: `docs/superpowers/specs/2026-12-14-bvh-quickfix-design.md`
-- Plan: `docs/superpowers/plans/2026-12-14-bvh-quickfix.md`
+- SL'de doğrulama: `docs/TEST-SL.md`
+
+## Lisans
+
+MIT — `LICENSE`. bvhacker'ın kodu kopyalanmadı; davranışı yeniden yazıldı.
+
+---
+
+**English (short):** BVH QuickFix is a small desktop tool that repairs legacy
+Second Life BVH animations in place (joint rotation offsets, axis clamp,
+T-pose/loop/trim/frame-rate ops, `[GLOBALS]` block) while keeping the file
+byte-identical for untouched cells. Windows and Linux bundles ship via GitHub
+Releases. MIT licensed.
